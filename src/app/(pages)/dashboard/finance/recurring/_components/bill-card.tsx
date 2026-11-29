@@ -1,7 +1,9 @@
-import { CheckIcon, CircleAlertIcon, ClockIcon, MoonIcon } from 'lucide-react'
+import { CheckIcon, CircleAlertIcon, ClockIcon, MinusCircleIcon, MoonIcon } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import type { TrackedBill } from '@/hooks/finance/recurring'
+import { billMonthStatus } from '@/lib/bill-status'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { BillPaidToggle } from './bill-paid-toggle'
 import { MonthBars, monthLabel } from './month-bars'
 
 // Um ano no gráfico: dá para ver a luz subir no verão
@@ -9,20 +11,32 @@ const CHART_MONTHS = 12
 
 /** Situação no mês atual, sempre com ícone e texto (a cor só reforça) */
 function BillStatus({ bill, today }: { bill: TrackedBill; today: string }) {
+	const status = billMonthStatus(bill)
+
+	if (status === 'skipped') {
+		return (
+			<span className="flex items-center gap-1 text-xs text-muted-foreground">
+				<MinusCircleIcon className="size-3.5" />
+				Não cobrada este mês
+			</span>
+		)
+	}
+	if (status === 'paid') {
+		return (
+			<span className="flex items-center gap-1 text-xs font-medium text-positive">
+				<CheckIcon className="size-3.5" />
+				{bill.paidThisMonth > 0
+					? `Paga ${formatCurrency(bill.paidThisMonth)}`
+					: 'Marcada como paga este mês'}
+			</span>
+		)
+	}
 	if (!bill.active) {
 		const last = bill.lastPayment?.date.slice(0, 7)
 		return (
 			<span className="flex items-center gap-1 text-xs text-muted-foreground">
 				<MoonIcon className="size-3.5" />
 				{last ? `Sem pagamento desde ${monthLabel(last)}` : 'Nenhum pagamento achado'}
-			</span>
-		)
-	}
-	if (bill.paidThisMonth > 0) {
-		return (
-			<span className="flex items-center gap-1 text-xs font-medium text-positive">
-				<CheckIcon className="size-3.5" />
-				Paga {formatCurrency(bill.paidThisMonth)}
 			</span>
 		)
 	}
@@ -54,7 +68,7 @@ function Trend({ trend }: { trend: number | null }) {
 
 export function BillCard({ bill, today }: { bill: TrackedBill; today: string }) {
 	const chart = bill.monthly.slice(-CHART_MONTHS)
-	const pending = bill.active && bill.paidThisMonth === 0
+	const pending = bill.active && billMonthStatus(bill) === 'pending'
 
 	return (
 		<Card>
@@ -65,6 +79,9 @@ export function BillCard({ bill, today }: { bill: TrackedBill; today: string }) 
 							{bill.name}
 						</span>
 						<BillStatus bill={bill} today={today} />
+						<div className="pt-1">
+							<BillPaidToggle bill={bill} />
+						</div>
 					</div>
 					<div className="flex shrink-0 flex-col items-end">
 						<span className="text-xs text-muted-foreground">Próxima, estimada</span>

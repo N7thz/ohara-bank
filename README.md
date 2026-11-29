@@ -1,7 +1,15 @@
 # Ohara Bank
 
 Finanças pessoais para um único usuário: importa extratos, faturas de cartão e holerites, classifica as
-transações com tags e acompanha dívidas, metas de economia e resumos por período. Interface em pt-BR.
+transações com tags e acompanha dívidas, contas recorrentes, metas de economia e resumos por período. Interface em pt-BR.
+
+## Funcionalidades
+
+- **Recorrentes**: contas fixas e variáveis com histórico mensal. Dá para marcar à mão uma conta como paga
+  (quando o pagamento não aparece no extrato) ou como não cobrada no mês.
+- **Relatório**: escolha um intervalo de datas e veja para onde foi o dinheiro, os maiores gastos e
+  sugestões de economia (tags e lugares que cresceram frente à média dos últimos 90 dias, compras pequenas
+  frequentes, assinaturas, tarifas e juros).
 
 ## Requisitos
 
@@ -42,7 +50,7 @@ enviados enquanto o app está rodando, a cada 15 minutos. Configure `SMTP_HOST`,
 - `bun run check` roda typecheck, lint e testes.
 - O schema do Prisma fica dividido por domínio em `prisma/schema/*.prisma` (nunca um arquivo único).
 - Mapa rápido: `src/lib/statements` (leitores de extrato), `src/lib/payslips`, `src/lib/debts`,
-  `src/lib/recurring.ts`, `src/lib/goals.ts`, `src/lib/email`, API em `src/app/api/finance`, hooks em `src/hooks`.
+  `src/lib/recurring.ts`, `src/lib/bill-status.ts`, `src/lib/report.ts`, `src/lib/goals.ts`, `src/lib/email`, API em `src/app/api/finance`, hooks em `src/hooks`.
 - Design: [`DESIGN.md`](DESIGN.md). Regras para agentes: [`AGENTS.md`](AGENTS.md).
 
 ## Privacidade

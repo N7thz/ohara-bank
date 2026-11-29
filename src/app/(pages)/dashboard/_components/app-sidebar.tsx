@@ -4,6 +4,7 @@ import {
 	ArrowLeftRightIcon,
 	BellIcon,
 	BuildingIcon,
+	FileChartColumnIcon,
 	HandCoinsIcon,
 	LayoutDashboardIcon,
 	LogOutIcon,
@@ -42,6 +43,7 @@ const navGroups = [
 			{ label: 'Dívidas', href: '/dashboard/finance/debts', icon: HandCoinsIcon },
 			{ label: 'Recorrentes', href: '/dashboard/finance/recurring', icon: RepeatIcon },
 			{ label: 'Metas', href: '/dashboard/finance/goals', icon: PiggyBankIcon },
+			{ label: 'Relatório', href: '/dashboard/finance/report', icon: FileChartColumnIcon },
 		],
 	},
 	{

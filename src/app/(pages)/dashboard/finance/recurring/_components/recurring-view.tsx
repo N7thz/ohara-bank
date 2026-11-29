@@ -25,16 +25,28 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BillSuggestion, TrackedBill } from '@/hooks/finance/recurring'
 import { useRecurring } from '@/hooks/finance/recurring'
+import { billMonthAmounts, billMonthStatus } from '@/lib/bill-status'
 import { localTodayKey } from '@/lib/dates'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { DebtFormDialog, type DebtFormInitial } from '../../debts/_components/debt-form-dialog'
 import { BillCard } from './bill-card'
+import { BillPaidToggle } from './bill-paid-toggle'
 import { ContactsLegend, ContactsList } from './contacts-list'
 import { MonthBars } from './month-bars'
 
-/** O que a conta deve custar no mês atual: o pago, se já saiu; senão a estimativa */
-const expectedThisMonth = (bill: TrackedBill) =>
-	bill.paidThisMonth > 0 ? bill.paidThisMonth : bill.estimate
+/** Situação da conta de valor fixo no mês, em texto */
+function fixedStatusLabel(bill: TrackedBill) {
+	switch (billMonthStatus(bill)) {
+		case 'skipped':
+			return 'Não cobrada este mês'
+		case 'paid':
+			return bill.paidThisMonth > 0 ? 'Paga este mês' : 'Marcada como paga este mês'
+		default:
+			return bill.active
+				? `Vence por volta do dia ${Number(bill.nextDue.slice(8))}`
+				: 'Sem pagamento recente'
+	}
+}
 
 function SuggestionRow({
 	suggestion,
@@ -79,11 +91,12 @@ export function RecurringView() {
 	const monthName = format(today, 'MMMM', { in: utc, locale: ptBR })
 
 	const bills = data?.bills ?? []
-	const active = bills.filter((bill) => bill.active)
 	const variable = bills.filter((bill) => bill.kind === 'RECURRING')
 	const fixed = bills.filter((bill) => bill.kind === 'FIXED')
-	const expected = active.reduce((sum, bill) => sum + expectedThisMonth(bill), 0)
-	const paid = active.reduce((sum, bill) => sum + bill.paidThisMonth, 0)
+	// Já pago inclui as contas marcadas à mão; não cobradas no mês ficam de fora
+	const amounts = bills.map(billMonthAmounts)
+	const expected = amounts.reduce((sum, item) => sum + item.expected, 0)
+	const paid = amounts.reduce((sum, item) => sum + item.paid, 0)
 
 	function track(suggestion: BillSuggestion) {
 		setForm({
@@ -117,7 +130,7 @@ export function RecurringView() {
 									]
 								: undefined
 						}
-						footnote="Contas ainda não pagas entram pela média dos 3 últimos meses pagos."
+						footnote="Contas ainda não pagas, ou marcadas como pagas sem aparecer no extrato, entram pela média dos 3 últimos meses pagos."
 					/>
 				}
 			>
@@ -206,16 +219,15 @@ export function RecurringView() {
 										<div className="flex min-w-0 flex-col">
 											<span className="truncate font-medium">{bill.name}</span>
 											<span className="text-xs text-muted-foreground">
-												{bill.paidThisMonth > 0
-													? `Paga este mês`
-													: bill.active
-														? `Vence por volta do dia ${Number(bill.nextDue.slice(8))}`
-														: 'Sem pagamento recente'}
+												{fixedStatusLabel(bill)}
 											</span>
 										</div>
-										<span className="font-medium tabular-nums">
-											{formatCurrency(bill.count > 0 ? bill.average : bill.amount)}
-										</span>
+										<div className="flex shrink-0 items-center gap-3">
+											<BillPaidToggle bill={bill} />
+											<span className="font-medium tabular-nums">
+												{formatCurrency(bill.count > 0 ? bill.average : bill.amount)}
+											</span>
+										</div>
 									</li>
 								))}
 							</ul>

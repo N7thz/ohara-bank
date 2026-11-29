@@ -15,6 +15,7 @@ export const financeKeys = {
 	debts: () => ['finance', 'debts'] as const,
 	recurring: () => ['finance', 'recurring'] as const,
 	goals: () => ['finance', 'goals'] as const,
+	report: (filters: object) => ['finance', 'report', filters] as const,
 }
 
 // Contas, tags e dívidas mexem na lista de transações e nos totais, então tudo de finanças recarrega

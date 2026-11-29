@@ -2,7 +2,7 @@
 
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { DebtKind } from './debts'
+import type { DebtKind, DebtOverrideStatus } from './debts'
 import { financeKeys } from './keys'
 
 // /api/finance/recurring
@@ -42,6 +42,8 @@ export interface TrackedBill extends BillHistory {
 	kind: Exclude<DebtKind, 'INSTALLMENT'>
 	/** Valor cadastrado na dívida */
 	amount: number
+	/** Situação do mês atual marcada à mão; null = a do extrato */
+	statusOverride: DebtOverrideStatus | null
 }
 
 /** Saída que se repete e ainda não é dívida */

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireSession } from '@/lib/api-session'
-import { localToday } from '@/lib/dates'
+import { localMonthStart, localToday } from '@/lib/dates'
 import { loadExpenses, splitPattern } from '@/lib/debts/match'
 import { prisma } from '@/lib/prisma'
 import { billHistory, findContacts, suggestBills } from '@/lib/recurring'
@@ -28,7 +28,16 @@ export async function GET(request: Request) {
 		// Parceladas têm fim e valor fixo: ficam só na página de Dívidas
 		prisma.debt.findMany({
 			where: { userId, kind: { in: ['FIXED', 'RECURRING'] } },
-			select: { id: true, name: true, kind: true, amount: true, dueDay: true, pattern: true },
+			select: {
+				id: true,
+				name: true,
+				kind: true,
+				amount: true,
+				dueDay: true,
+				pattern: true,
+				// Situação marcada à mão no mês atual (paga por fora do extrato, não cobrada)
+				statusOverrides: { where: { month: localMonthStart() }, select: { status: true } },
+			},
 			orderBy: { name: 'asc' },
 		}),
 		prisma.transaction.findFirst({
@@ -56,6 +65,7 @@ export async function GET(request: Request) {
 			// O tipo vem dos pagamentos (a internet "fixa" que subiu R$ 3 vira variável); sem pagamento, o cadastrado
 			kind: history.count > 0 ? history.kind : debt.kind,
 			amount: Number(debt.amount),
+			statusOverride: debt.statusOverrides[0]?.status ?? null,
 		}
 	})
 
