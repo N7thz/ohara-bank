@@ -1,0 +1,48 @@
+/// Conversa com o assistente (Claude). Cada uma é uma sessão do Managed Agents
+model AssistantConversation {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Id da sessão no Managed Agents (sesn_...)
+  sessionId String             @unique
+  /// Primeira pergunta, encurtada
+  title     String
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  messages  AssistantMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("assistant_conversation")
+}
+
+enum AssistantMessageRole {
+  USER
+  ASSISTANT
+  /// Ação que altera dados, proposta pelo assistente e decidida pelo usuário
+  ACTION
+}
+
+enum AssistantActionStatus {
+  PENDING
+  APPROVED
+  DENIED
+  FAILED
+}
+
+model AssistantMessage {
+  id             String                 @id @default(cuid())
+  conversationId String
+  conversation   AssistantConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           AssistantMessageRole
+  /// Texto da mensagem; na ação, o resumo do que será feito
+  content        String
+  /// Só na ação: id do evento agent.custom_tool_use (sevt_...), nome e entrada da ferramenta
+  toolUseId      String?                @unique
+  toolName       String?
+  toolInput      Json?
+  status         AssistantActionStatus?
+  createdAt      DateTime               @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("assistant_message")
+}

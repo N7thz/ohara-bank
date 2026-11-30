@@ -116,3 +116,8 @@ Raio base 12px (`--radius: 0.75rem`), escala `--radius-sm` a `--radius-4xl`.
 - Sem `h-screen`; use `min-h-[100dvh]`.
 - Informação importante escrita na tela, não só em `title`/tooltip.
 - Não editar `src/components/ui/*` (shadcn); o estilo do vidro vem de `globals.css` por `data-slot`.
+
+## Decisions log
+
+- 2026-11-29: Assistente (Claude) num Sheet à direita, aberto por um botão no topo ao lado do sino; tela cheia no celular. Segue o padrão de overlays do app em vez de criar uma página.
+- 2026-11-29: Alterações pedidas ao assistente aparecem como cartão "Alteração proposta" com Confirmar/Cancelar no fluxo da conversa; o campo de texto fica bloqueado até decidir. Nada muda sem o clique.

@@ -10,6 +10,9 @@ transações com tags e acompanha dívidas, contas recorrentes, metas de economi
 - **Relatório**: escolha um intervalo de datas e veja para onde foi o dinheiro, os maiores gastos e
   sugestões de economia (tags e lugares que cresceram frente à média dos últimos 90 dias, compras pequenas
   frequentes, assinaturas, tarifas e juros).
+- **Assistente (Claude)**: botão "Assistente" no topo do dashboard abre um chat que responde perguntas sobre
+  as suas finanças e propõe alterações (metas, tags, contas pagas, dívidas). Nada muda sem você clicar em
+  Confirmar no cartão da alteração. As conversas ficam salvas no banco.
 
 ## Requisitos
 
@@ -45,14 +48,24 @@ Saem por um agendador dentro do servidor (`src/lib/email/scheduler.ts`, `src/ins
 enviados enquanto o app está rodando, a cada 15 minutos. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e
 `SMTP_PASS`; sem elas os e-mails ficam desligados. `bun run email` abre a pré-visualização na porta 3001.
 
+## Assistente
+
+Roda no [Claude Code](https://docs.claude.com/claude-code) instalado na mesma máquina do servidor, com o login
+(assinatura) dele: não precisa de chave de API. Basta ter rodado `claude` uma vez e feito login. Cada pergunta
+executa `claude -p` isolado (sem as suas configurações, hooks ou acesso a arquivos), e o Claude consulta os
+dados por um servidor MCP do próprio app (`/api/assistant/mcp`), com um token que só vale durante a resposta.
+O uso conta no limite da sua assinatura. Opcionais no `.env`: `CLAUDE_BIN` (caminho do executável) e
+`ASSISTANT_MODEL` (`sonnet`, `haiku`, `opus`).
+
 ## Desenvolvimento
 
 - `bun run check` roda typecheck, lint e testes.
 - O schema do Prisma fica dividido por domínio em `prisma/schema/*.prisma` (nunca um arquivo único).
 - Mapa rápido: `src/lib/statements` (leitores de extrato), `src/lib/payslips`, `src/lib/debts`,
-  `src/lib/recurring.ts`, `src/lib/bill-status.ts`, `src/lib/report.ts`, `src/lib/goals.ts`, `src/lib/email`, API em `src/app/api/finance`, hooks em `src/hooks`.
+  `src/lib/recurring.ts`, `src/lib/bill-status.ts`, `src/lib/report.ts`, `src/lib/goals.ts`, `src/lib/email`, `src/lib/assistant` (assistente: CLI, MCP e ferramentas), API em `src/app/api/finance`, hooks em `src/hooks`.
 - Design: [`DESIGN.md`](DESIGN.md). Regras para agentes: [`AGENTS.md`](AGENTS.md).
 
 ## Privacidade
 
-A pasta `extratos/` e o arquivo `.env` ficam fora do git. Nunca commite dados reais.
+A pasta `extratos/` e o arquivo `.env` ficam fora do git. Nunca commite dados reais. Ao usar o assistente,
+os dados que ele consulta são enviados à Anthropic pelo Claude Code.
