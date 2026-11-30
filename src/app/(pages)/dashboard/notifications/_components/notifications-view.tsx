@@ -47,6 +47,7 @@ const KIND_LABEL: Record<EmailKind, string> = {
 	weekly: 'Semanal',
 	monthly: 'Mensal',
 	budget: 'Orçamento',
+	statements: 'Extratos',
 	test: 'Teste',
 }
 
@@ -59,6 +60,7 @@ const settingsSchema = z.object({
 	weeklySummary: z.boolean(),
 	monthlySummary: z.boolean(),
 	budgetAlerts: z.boolean(),
+	statementReminder: z.boolean(),
 })
 
 type SettingsFormData = z.infer<typeof settingsSchema>
@@ -69,6 +71,7 @@ const toFormValues = (settings?: EmailSettings): SettingsFormData => ({
 	weeklySummary: settings?.weeklySummary ?? true,
 	monthlySummary: settings?.monthlySummary ?? true,
 	budgetAlerts: settings?.budgetAlerts ?? true,
+	statementReminder: settings?.statementReminder ?? true,
 })
 
 const OPTIONS: {
@@ -97,6 +100,12 @@ const OPTIONS: {
 		name: 'budgetAlerts',
 		title: 'Alerta de orçamento',
 		description: 'Quando uma tag passa de 80% e de 100% do orçamento do mês.',
+	},
+	{
+		name: 'statementReminder',
+		title: 'Lembrete de extratos',
+		description:
+			'Todo sábado, lembra de importar os extratos da semana e mostra há quantos dias cada conta não recebe lançamentos.',
 	},
 ]
 

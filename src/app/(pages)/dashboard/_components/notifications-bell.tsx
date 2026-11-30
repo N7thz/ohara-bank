@@ -6,6 +6,7 @@ import {
 	BellIcon,
 	CalendarRangeIcon,
 	CheckCheckIcon,
+	FileDownIcon,
 	HandCoinsIcon,
 	ListIcon,
 	type LucideIcon,
@@ -30,6 +31,7 @@ const KIND_ICON: Record<InboxNotification['kind'], LucideIcon> = {
 	weekly: CalendarRangeIcon,
 	monthly: CalendarRangeIcon,
 	budget: PiggyBankIcon,
+	statements: FileDownIcon,
 }
 
 const timeAgo = (date: string) =>

@@ -29,7 +29,7 @@ export function ImportButton({ className }: { className?: string }) {
 				<DialogHeader>
 					<DialogTitle>Importar</DialogTitle>
 					<DialogDescription>
-						Extrato em OFX, CSV ou PDF do Itaú, ou holerite em PDF.
+						Extrato em OFX, CSV ou PDF do Itaú ou da Pluxee, ou holerite em PDF.
 					</DialogDescription>
 				</DialogHeader>
 				{/* O diálogo vive no layout: sem fechar, ficaria aberto por cima de Transações */}

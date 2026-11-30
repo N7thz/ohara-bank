@@ -217,8 +217,8 @@ export function ImportStatementDropzone({ onNavigate }: ImportStatementDropzoneP
 							: 'Arraste extratos aqui ou clique para selecionar'}
 				</span>
 				<span className="text-xs text-muted-foreground">
-					Extrato em OFX, CSV ou PDF do Itaú, fatura do cartão Itaú e holerite em PDF · até 5 MB
-					cada
+					Extrato em OFX, CSV ou PDF do Itaú ou da Pluxee, fatura do cartão Itaú e holerite em PDF ·
+					até 5 MB cada
 				</span>
 			</label>
 

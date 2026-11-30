@@ -12,9 +12,11 @@ export interface EmailSettings {
 	weeklySummary: boolean
 	monthlySummary: boolean
 	budgetAlerts: boolean
+	/** Lembrete de sábado para importar os extratos */
+	statementReminder: boolean
 }
 
-export type EmailKind = 'bills' | 'weekly' | 'monthly' | 'budget' | 'test'
+export type EmailKind = 'bills' | 'weekly' | 'monthly' | 'budget' | 'statements' | 'test'
 
 export interface EmailLog {
 	id: string

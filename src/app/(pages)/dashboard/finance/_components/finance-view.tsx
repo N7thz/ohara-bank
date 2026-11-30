@@ -52,7 +52,7 @@ export function FinanceView() {
 
 			<PageSection
 				title="Importar"
-				description="Extrato em OFX, CSV ou PDF do Itaú, ou holerite em PDF."
+				description="Extrato em OFX, CSV ou PDF do Itaú ou da Pluxee, ou holerite em PDF."
 			>
 				<ImportStatementDropzone />
 				{!isLoading && !isError && accounts.length === 0 && payslips.length === 0 && (

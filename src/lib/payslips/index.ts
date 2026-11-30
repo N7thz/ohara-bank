@@ -128,7 +128,9 @@ export function parsePayslipRows(pages: PdfRow[][]): ParsedPayslip {
 	const rows = pages[0] ?? []
 
 	if (!isPayslip(pages)) {
-		throw new Error('PDF não reconhecido: em PDF são aceitos extrato do Itaú e holerite')
+		throw new Error(
+			'PDF não reconhecido: em PDF são aceitos extrato do Itaú, extrato da Pluxee e holerite',
+		)
 	}
 
 	const text = rows.map(rowText).join('\n')

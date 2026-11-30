@@ -11,11 +11,26 @@ const settingsSchema = z.object({
 	weeklySummary: z.boolean(),
 	monthlySummary: z.boolean(),
 	budgetAlerts: z.boolean(),
+	statementReminder: z.boolean(),
 })
 
 function toResponse(settings: z.infer<typeof settingsSchema>) {
-	const { billReminders, billReminderDays, weeklySummary, monthlySummary, budgetAlerts } = settings
-	return { billReminders, billReminderDays, weeklySummary, monthlySummary, budgetAlerts }
+	const {
+		billReminders,
+		billReminderDays,
+		weeklySummary,
+		monthlySummary,
+		budgetAlerts,
+		statementReminder,
+	} = settings
+	return {
+		billReminders,
+		billReminderDays,
+		weeklySummary,
+		monthlySummary,
+		budgetAlerts,
+		statementReminder,
+	}
 }
 
 export async function GET(request: Request) {
