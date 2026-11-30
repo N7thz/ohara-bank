@@ -39,14 +39,24 @@ autenticador e imprime um novo QR code.
 
 - **Nubank**: CSV e OFX da conta e do cartão.
 - **Itaú**: PDF do extrato da conta e PDF da fatura do cartão (a fatura tem senha: os 5 primeiros dígitos do CPF).
+- **Pluxee**: PDF do extrato do vale-alimentação. As transações recebem uma tag fora dos totais, para não
+  misturar com a conta corrente.
 - **Outros bancos**: CSV/OFX (o app pede o banco e o tipo da conta).
 - **Holerite**: PDF.
+- **Do e-mail**: o botão "Buscar extratos no e-mail" lista os anexos OFX, CSV e PDF recebidos no Gmail
+  (30 dias, 90 dias ou 6 meses) e diz, para cada um, se já foi importado, quantas transações ainda faltam
+  ou se não é extrato. Os escolhidos passam pela mesma importação dos arquivos locais. A leitura é por IMAP,
+  com as mesmas `SMTP_USER` e `SMTP_PASS` (senha de app do Gmail); fora do Gmail, defina `IMAP_HOST` e
+  `IMAP_PORT`. O que cada anexo contém fica guardado (tabela `email_attachment_scan`), então só a primeira
+  busca baixa os arquivos.
 
 ## E-mails
 
 Saem por um agendador dentro do servidor (`src/lib/email/scheduler.ts`, `src/instrumentation.ts`): só são
 enviados enquanto o app está rodando, a cada 15 minutos. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e
 `SMTP_PASS`; sem elas os e-mails ficam desligados. `bun run email` abre a pré-visualização na porta 3001.
+Além dos avisos de contas e dos resumos, aos sábados chega um lembrete para importar os extratos da semana
+(também aparece nas notificações do app; dá para desligar na tela de Notificações).
 
 ## Assistente
 
