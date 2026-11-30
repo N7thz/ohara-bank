@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { BankAccount } from './accounts'
+import { emailStatementsKeys } from './email-statements'
 import { financeKeys } from './keys'
 
 // /api/finance/import
@@ -52,6 +53,8 @@ export function useImportStatement() {
 			queryClient.invalidateQueries({
 				queryKey: result.kind === 'payslip' ? financeKeys.payslips() : financeKeys.all,
 			})
+			// A lista de extratos do e-mail mostra o que já foi importado
+			queryClient.invalidateQueries({ queryKey: emailStatementsKeys.all })
 		},
 	})
 }

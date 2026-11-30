@@ -1,17 +1,20 @@
 'use client'
 
 import { isAxiosError } from 'axios'
-import { UploadIcon } from 'lucide-react'
+import { MailIcon, UploadIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type DragEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { Button } from '@/components/ui/button'
+import { downloadEmailAttachment, type EmailAttachment } from '@/hooks/finance/email-statements'
 import type { ImportInput, ImportResult } from '@/hooks/finance/import'
 import { useImportStatement } from '@/hooks/finance/import'
 import { formatCompetence } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { UNTAGGED } from '../transactions/_components/spending-by-tag'
 import { AccountInfoDialog } from './account-info-dialog'
+import { EmailStatementsDialog } from './email-statements-dialog'
 import { PdfPasswordDialog } from './pdf-password-dialog'
 
 type AccountInfo = Pick<ImportInput, 'bankName' | 'type'>
@@ -50,8 +53,11 @@ export function ImportStatementDropzone({ onNavigate }: ImportStatementDropzoneP
 		resolve: (password: string | null) => void
 	} | null>(null)
 
+	const [emailOpen, setEmailOpen] = useState(false)
+	const [isDownloading, setIsDownloading] = useState(false)
+
 	const { mutateAsync: importStatement, isPending } = useImportStatement()
-	const isBusy = isPending || !!pending || !!pendingPassword
+	const isBusy = isPending || isDownloading || !!pending || !!pendingPassword
 
 	function askAccountInfo(file: File) {
 		return new Promise<AccountInfo | null>((resolve) => setPending({ file, resolve }))
@@ -116,27 +122,60 @@ export function ImportStatementDropzone({ onNavigate }: ImportStatementDropzoneP
 		})
 	}
 
-	async function importFile(file: File) {
+	/** true quando o arquivo terminou importado (ou já existia) */
+	async function importFile(file: File): Promise<boolean> {
 		try {
 			const result = await importWithPassword({ file })
 			if (result) notify(result)
+			return !!result
 		} catch (error) {
 			const data = isAxiosError(error) ? error.response?.data : null
 
 			if (data?.code === 'NEEDS_ACCOUNT_INFO') {
 				const info = await askAccountInfo(file)
-				if (!info) return
+				if (!info) return false
 
 				try {
 					notify(await importStatement({ file, ...info }))
+					return true
 				} catch (retryError) {
 					const message = isAxiosError(retryError) ? retryError.response?.data?.error : null
 					toast.error(`${file.name}: ${message ?? 'erro ao importar'}`)
 				}
-				return
+				return false
 			}
 
 			toast.error(`${file.name}: ${data?.error ?? 'erro ao importar'}`)
+			return false
+		}
+	}
+
+	/** Baixa cada anexo escolhido e passa pelo mesmo fluxo dos arquivos locais (senha, banco) */
+	async function importFromEmail(attachments: EmailAttachment[]) {
+		setEmailOpen(false)
+
+		for (const attachment of attachments) {
+			let file: File
+			setIsDownloading(true)
+			try {
+				file = await downloadEmailAttachment(attachment)
+			} catch (error) {
+				// A resposta vem como Blob: o JSON de erro precisa ser lido
+				const blob = isAxiosError(error) ? error.response?.data : null
+				const message =
+					blob instanceof Blob
+						? await blob
+								.text()
+								.then((text) => JSON.parse(text).error as string)
+								.catch(() => null)
+						: null
+				toast.error(`${attachment.fileName}: ${message ?? 'erro ao baixar do e-mail'}`)
+				continue
+			} finally {
+				setIsDownloading(false)
+			}
+
+			await importFile(file)
 		}
 	}
 
@@ -210,17 +249,36 @@ export function ImportStatementDropzone({ onNavigate }: ImportStatementDropzoneP
 				/>
 				<UploadIcon className="size-6 text-muted-foreground" />
 				<span className="text-sm font-medium">
-					{isPending
-						? 'Importando...'
-						: isDragging
-							? 'Solte os arquivos para importar'
-							: 'Arraste extratos aqui ou clique para selecionar'}
+					{isDownloading
+						? 'Baixando do e-mail...'
+						: isPending
+							? 'Importando...'
+							: isDragging
+								? 'Solte os arquivos para importar'
+								: 'Arraste extratos aqui ou clique para selecionar'}
 				</span>
 				<span className="text-xs text-muted-foreground">
 					Extrato em OFX, CSV ou PDF do Itaú ou da Pluxee, fatura do cartão Itaú e holerite em PDF ·
 					até 5 MB cada
 				</span>
 			</label>
+
+			<Button
+				variant="outline"
+				size="sm"
+				className="mt-3 w-full"
+				disabled={isBusy}
+				onClick={() => setEmailOpen(true)}
+			>
+				<MailIcon data-icon="inline-start" />
+				Buscar extratos no e-mail
+			</Button>
+
+			<EmailStatementsDialog
+				open={emailOpen}
+				onOpenChange={setEmailOpen}
+				onImport={importFromEmail}
+			/>
 
 			<AccountInfoDialog
 				fileName={pending?.file.name ?? null}

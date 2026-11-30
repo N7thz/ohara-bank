@@ -41,3 +41,17 @@ model EmailKeyClaim {
   @@id([userId, key])
   @@map("email_key_claim")
 }
+
+/// O que um anexo do e-mail contém, lido uma vez (o arquivo não muda): evita baixar de novo
+/// a cada busca de extratos. A situação (já importado ou não) é calculada na hora
+model EmailAttachmentScan {
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "<uid>:<parte>" na caixa "Todos os e-mails"
+  attachmentId String
+  content      Json
+  scannedAt    DateTime @default(now())
+
+  @@id([userId, attachmentId])
+  @@map("email_attachment_scan")
+}

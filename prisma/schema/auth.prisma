@@ -18,6 +18,7 @@ model User {
   emailSettings          EmailSettings?
   emailLogs              EmailLog[]
   emailKeyClaims         EmailKeyClaim[]
+  emailAttachmentScans   EmailAttachmentScan[]
   notifications          Notification[]
   passkeys               Passkey[]
   assistantConversations AssistantConversation[]

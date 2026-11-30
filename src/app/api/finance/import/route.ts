@@ -2,12 +2,10 @@ import { after, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireSession } from '@/lib/api-session'
 import { checkEmails } from '@/lib/email/scheduler'
-import { parsePayslipRows } from '@/lib/payslips'
 import { savePayslip } from '@/lib/payslips/save'
-import { groupRows, isPdf, PdfPasswordError, readPdfItems } from '@/lib/pdf'
-import { MissingAccountInfoError, type ParsedStatement, parseStatement } from '@/lib/statements'
-import { parseItauStatementItems } from '@/lib/statements/itau-pdf'
-import { parsePluxeeStatementItems } from '@/lib/statements/pluxee-pdf'
+import { PdfPasswordError } from '@/lib/pdf'
+import { MissingAccountInfoError } from '@/lib/statements'
+import { type ImportFile, readImportFile } from '@/lib/statements/read-file'
 import { saveStatement } from '@/lib/statements/save'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -53,72 +51,46 @@ export async function POST(request: Request) {
 			? passwordField.trim().slice(0, 64)
 			: undefined
 
-	let statement: ParsedStatement | null = null
+	const options = optionsSchema.safeParse({
+		bankName: formData.get('bankName') || undefined,
+		type: formData.get('type') || undefined,
+	})
+	if (!options.success) {
+		return NextResponse.json({ error: 'Banco ou tipo de conta inválido' }, { status: 400 })
+	}
 
-	if (isPdf(buffer)) {
-		// PDF: extrato do Itaú ou da Pluxee vira transações; os demais são tratados como holerite.
-		// O arquivo é lido uma vez só
-		let items: Awaited<ReturnType<typeof readPdfItems>>
-		try {
-			items = await readPdfItems(buffer, password)
-		} catch (error) {
-			if (error instanceof PdfPasswordError) return passwordResponse(error)
-			const message = error instanceof Error ? error.message : 'PDF inválido'
-			return NextResponse.json({ error: message }, { status: 400 })
-		}
-
-		try {
-			statement = parseItauStatementItems(items) ?? parsePluxeeStatementItems(items)
-		} catch (error) {
-			const message = error instanceof Error ? error.message : 'PDF inválido'
-			return NextResponse.json({ error: message }, { status: 400 })
-		}
-
-		if (!statement) {
-			let parsed: ReturnType<typeof parsePayslipRows>
-			try {
-				parsed = parsePayslipRows(items.map(groupRows))
-			} catch (error) {
-				const message = error instanceof Error ? error.message : 'PDF inválido'
-				return NextResponse.json({ error: message }, { status: 400 })
-			}
-
-			const { payslip, created } = await savePayslip(session.user.id, parsed)
-
+	let parsed: ImportFile
+	try {
+		parsed = await readImportFile(buffer, { ...options.data, fileName: file.name, password })
+	} catch (error) {
+		if (error instanceof PdfPasswordError) return passwordResponse(error)
+		// CSV genérico: o cliente pergunta banco e tipo e envia de novo
+		if (error instanceof MissingAccountInfoError) {
 			return NextResponse.json(
-				{
-					kind: 'payslip',
-					payslipId: payslip.id,
-					employerName: payslip.employerName,
-					competence: payslip.competence,
-					created,
-				},
-				{ status: created ? 201 : 200 },
+				{ error: error.message, code: 'NEEDS_ACCOUNT_INFO' },
+				{ status: 422 },
 			)
 		}
-	} else {
-		const options = optionsSchema.safeParse({
-			bankName: formData.get('bankName') || undefined,
-			type: formData.get('type') || undefined,
-		})
-		if (!options.success) {
-			return NextResponse.json({ error: 'Banco ou tipo de conta inválido' }, { status: 400 })
-		}
-
-		try {
-			statement = parseStatement(buffer, { ...options.data, fileName: file.name })
-		} catch (error) {
-			// CSV genérico: o cliente pergunta banco e tipo e envia de novo
-			if (error instanceof MissingAccountInfoError) {
-				return NextResponse.json(
-					{ error: error.message, code: 'NEEDS_ACCOUNT_INFO' },
-					{ status: 422 },
-				)
-			}
-			const message = error instanceof Error ? error.message : 'Arquivo inválido'
-			return NextResponse.json({ error: message }, { status: 400 })
-		}
+		const message = error instanceof Error ? error.message : 'Arquivo inválido'
+		return NextResponse.json({ error: message }, { status: 400 })
 	}
+
+	if (parsed.kind === 'payslip') {
+		const { payslip, created } = await savePayslip(session.user.id, parsed.payslip)
+
+		return NextResponse.json(
+			{
+				kind: 'payslip',
+				payslipId: payslip.id,
+				employerName: payslip.employerName,
+				competence: payslip.competence,
+				created,
+			},
+			{ status: created ? 201 : 200 },
+		)
+	}
+
+	const { statement } = parsed
 
 	if (statement.transactions.length === 0) {
 		return NextResponse.json({ error: 'Nenhuma transação encontrada no arquivo' }, { status: 400 })
