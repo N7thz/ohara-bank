@@ -7,6 +7,7 @@ import { savePayslip } from '@/lib/payslips/save'
 import { groupRows, isPdf, PdfPasswordError, readPdfItems } from '@/lib/pdf'
 import { MissingAccountInfoError, type ParsedStatement, parseStatement } from '@/lib/statements'
 import { parseItauStatementItems } from '@/lib/statements/itau-pdf'
+import { parsePluxeeStatementItems } from '@/lib/statements/pluxee-pdf'
 import { saveStatement } from '@/lib/statements/save'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
 	let statement: ParsedStatement | null = null
 
 	if (isPdf(buffer)) {
-		// PDF: extrato do Itaú vira transações; os demais são tratados como holerite.
+		// PDF: extrato do Itaú ou da Pluxee vira transações; os demais são tratados como holerite.
 		// O arquivo é lido uma vez só
 		let items: Awaited<ReturnType<typeof readPdfItems>>
 		try {
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
 		}
 
 		try {
-			statement = parseItauStatementItems(items)
+			statement = parseItauStatementItems(items) ?? parsePluxeeStatementItems(items)
 		} catch (error) {
 			const message = error instanceof Error ? error.message : 'PDF inválido'
 			return NextResponse.json({ error: message }, { status: 400 })

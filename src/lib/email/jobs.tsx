@@ -12,18 +12,20 @@ import { render } from 'react-email'
 import BillReminder, { type BillReminderProps, dueLabel } from '@/emails/bill-reminder'
 import BudgetAlert, { type BudgetAlertProps } from '@/emails/budget-alert'
 import PeriodSummary from '@/emails/period-summary'
+import StatementReminder from '@/emails/statement-reminder'
 import { day, localClock, monthKey } from '@/lib/dates'
 import { getDebtsOverview } from '@/lib/debts/overview'
 import { formatPeriodLong } from '@/lib/format'
 import { maximum, subtract, toMoney, toReais, zeroMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
 import { budgetUsage, importedUntil, periodReport } from './reports'
+import { accountImports, reminderSaturday, statementReminderKey } from './statement-reminder'
 import { isEmailConfigured, sendEmail } from './transport'
 
 // Os e-mails automáticos: cada um vira uma lista de avisos (chaves). Um aviso já enviado
 // não é enviado de novo, então rodar várias vezes por dia é seguro
 
-export type EmailKind = 'bills' | 'weekly' | 'monthly' | 'budget' | 'test'
+export type EmailKind = 'bills' | 'weekly' | 'monthly' | 'budget' | 'statements' | 'test'
 
 /** Antes disso, os envios agendados esperam */
 const SEND_FROM_HOUR = 8
@@ -235,6 +237,44 @@ export async function budgetEmail(userId: string, today: Date, sent: Set<string>
 	} satisfies PendingEmail
 }
 
+// --- Lembrete de importar os extratos (sábado) ---
+
+export async function statementReminderEmail(userId: string, today: Date, sent: Set<string>) {
+	const saturday = reminderSaturday(today)
+	if (!saturday) return null
+	const key = statementReminderKey(saturday)
+	if (sent.has(key)) return null
+
+	const [accounts, latest] = await Promise.all([
+		prisma.bankAccount.findMany({
+			where: { userId },
+			select: { id: true, bankName: true, number: true },
+		}),
+		prisma.transaction.groupBy({
+			by: ['accountId'],
+			where: { account: { userId } },
+			_max: { date: true },
+		}),
+	])
+	const lastDates = new Map(latest.map((row) => [row.accountId, row._max.date]))
+
+	const subject = 'Hora de importar os extratos da semana'
+	return {
+		kind: 'statements',
+		subject,
+		...(await renderEmail(
+			<StatementReminder
+				title={subject}
+				accounts={accountImports(
+					accounts.map((account) => ({ ...account, lastDate: lastDates.get(account.id) ?? null })),
+					today,
+				)}
+			/>,
+		)),
+		keys: [key],
+	} satisfies PendingEmail
+}
+
 // --- Execução ---
 
 export const DEFAULT_EMAIL_SETTINGS = {
@@ -243,6 +283,7 @@ export const DEFAULT_EMAIL_SETTINGS = {
 	weeklySummary: true,
 	monthlySummary: true,
 	budgetAlerts: true,
+	statementReminder: true,
 }
 
 export function getEmailSettings(userId: string) {
@@ -352,6 +393,7 @@ export async function runEmailJobs({
 			settings.weeklySummary ? weeklyEmail(user.id, today, sent) : null,
 			settings.monthlySummary ? monthlyEmail(user.id, today, sent) : null,
 			settings.budgetAlerts ? budgetEmail(user.id, today, sent) : null,
+			settings.statementReminder ? statementReminderEmail(user.id, today, sent) : null,
 		])
 
 		for (const email of pending) {

@@ -1,14 +1,16 @@
 /// Quais e-mails automáticos o usuário recebe
 model EmailSettings {
-  userId           String   @id
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  billReminders    Boolean  @default(true)
+  userId            String   @id
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  billReminders     Boolean  @default(true)
   /// Avisa de contas que vencem em até tantos dias
-  billReminderDays Int      @default(3)
-  weeklySummary    Boolean  @default(true)
-  monthlySummary   Boolean  @default(true)
-  budgetAlerts     Boolean  @default(true)
-  updatedAt        DateTime @updatedAt
+  billReminderDays  Int      @default(3)
+  weeklySummary     Boolean  @default(true)
+  monthlySummary    Boolean  @default(true)
+  budgetAlerts      Boolean  @default(true)
+  /// Lembrete de sábado para importar os extratos da semana
+  statementReminder Boolean  @default(true)
+  updatedAt         DateTime @updatedAt
 
   @@map("email_settings")
 }

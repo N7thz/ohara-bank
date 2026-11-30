@@ -6,6 +6,7 @@ import {
 	getEmailSettings,
 	localClock,
 	monthlyEmail,
+	statementReminderEmail,
 	weeklyEmail,
 } from '@/lib/email/jobs'
 import { prisma } from '@/lib/prisma'
@@ -22,6 +23,10 @@ const DETAILS: Record<NotificationKind, { body: string; href: string }> = {
 	weekly: { body: 'Entradas, saídas e onde mais gastou na semana.', href: '/dashboard' },
 	monthly: { body: 'Entradas, saídas e onde mais gastou no mês.', href: '/dashboard' },
 	budget: { body: 'Veja o orçamento das tags no resumo.', href: '/dashboard' },
+	statements: {
+		body: 'Baixe os extratos da semana nos bancos e importe aqui.',
+		href: '/dashboard/finance',
+	},
 }
 
 /** Sem gerar de novo a cada abertura do sino */
@@ -60,6 +65,7 @@ export async function refreshInbox(userId: string, { force = false, now = new Da
 			settings.weeklySummary ? weeklyEmail(userId, today, sent) : null,
 			settings.monthlySummary ? monthlyEmail(userId, today, sent) : null,
 			settings.budgetAlerts ? budgetEmail(userId, today, sent) : null,
+			settings.statementReminder ? statementReminderEmail(userId, today, sent) : null,
 		])
 
 		const data = pending.flatMap((notice) => {
