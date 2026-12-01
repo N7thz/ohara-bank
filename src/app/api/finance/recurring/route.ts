@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireSession } from '@/lib/api-session'
 import { localMonthStart, localToday } from '@/lib/dates'
-import { loadExpenses, splitPattern } from '@/lib/debts/match'
+import { assignPayments, loadExpenses } from '@/lib/debts/match'
 import { prisma } from '@/lib/prisma'
 import { billHistory, findContacts, suggestBills } from '@/lib/recurring'
 import { COUNTS_IN_TOTALS } from '@/lib/tags'
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 	const today = localToday()
 	const since = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - MONTHS_BACK, 1))
 
-	const [transactions, expenses, debts, latest, cards] = await Promise.all([
+	const [transactions, expenses, debts, installments, latest, cards] = await Promise.all([
 		// Contatos: entradas e saídas, sem transferências entre contas próprias
 		prisma.transaction.findMany({
 			where: { AND: [{ account: { userId } }, COUNTS_IN_TOTALS, { date: { gte: since } }] },
@@ -40,6 +40,11 @@ export async function GET(request: Request) {
 			},
 			orderBy: { name: 'asc' },
 		}),
+		// Parceladas não aparecem aqui, mas disputam os pagamentos (ex.: compra parcelada na mesma loja)
+		prisma.debt.findMany({
+			where: { userId, kind: 'INSTALLMENT' },
+			select: { id: true, startMonth: true, pattern: true },
+		}),
 		prisma.transaction.findFirst({
 			where: { account: { userId } },
 			orderBy: { date: 'desc' },
@@ -52,11 +57,20 @@ export async function GET(request: Request) {
 	])
 	const cardIds = new Set(cards.map((card) => card.id))
 
+	// Cada pagamento fica com uma conta só (a de padrão mais longo), como na página de Dívidas
+	const owned = assignPayments(
+		[
+			...debts.map((debt) => ({ id: debt.id, startMonth: new Date(0), pattern: debt.pattern })),
+			...installments,
+		],
+		expenses,
+	)
+
 	// Contas já cadastradas: o padrão da dívida junta os nomes diferentes da mesma empresa
 	// ("telefonica|vivo-rj"); o histórico vem do extrato inteiro, não só desde o cadastro
 	const bills = debts.map((debt) => {
-		const patterns = splitPattern(debt.pattern)
-		const payments = expenses.filter((tx) => patterns.some((pattern) => tx.text.includes(pattern)))
+		const mine = owned.get(debt.id) ?? new Set<string>()
+		const payments = expenses.filter((tx) => mine.has(tx.id))
 		const history = billHistory(payments, today, { dueDay: debt.dueDay })
 		return {
 			...history,
