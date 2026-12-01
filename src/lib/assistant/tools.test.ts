@@ -24,15 +24,48 @@ describe('ferramentas do assistente', () => {
 
 	test('resumo em português com valor formatado', () => {
 		const tool = getAssistantTool('add_goal_contribution')
-		const input = tool?.schema.parse({ goalId: 'g1', goalName: 'Viagem', amount: 250 })
-		expect(tool?.summary?.(input)).toBe('Guardar R$ 250,00 na meta "Viagem"')
+		const input = tool?.schema.parse({ goalId: 'g1', amount: 250 })
+		expect(tool?.summary?.(input, { goal: 'Viagem' })).toBe('Guardar R$ 250,00 na meta "Viagem"')
+	})
+
+	test('resumo da dívida nova mostra o trecho que a identifica no extrato', () => {
+		const tool = getAssistantTool('create_debt')
+		const input = tool?.schema.parse({
+			name: 'Luz',
+			kind: 'FIXED',
+			amount: 100,
+			dueDay: 10,
+			installments: null,
+			startMonth: '2026-12',
+			pattern: 'enel',
+		})
+		expect(tool?.summary?.(input, {})).toContain('"enel"')
+	})
+
+	test('resumo do aporte mostra a observação', () => {
+		const tool = getAssistantTool('add_goal_contribution')
+		const input = tool?.schema.parse({ goalId: 'g1', amount: 50, note: 'bônus' })
+		expect(tool?.summary?.(input, { goal: 'Viagem' })).toContain('bônus')
+	})
+
+	test('set_transaction_tags não pede nomes e descarta os que vierem', () => {
+		const tool = getAssistantTool('set_transaction_tags')
+		expect(tool?.schema.safeParse({ transactionId: 't1', tagIds: [] }).success).toBe(true)
+		const parsed = tool?.schema.parse({ transactionId: 't1', tagIds: [], tagNames: ['x'] })
+		expect(parsed).not.toHaveProperty('tagNames')
+	})
+
+	test('toda ferramenta de escrita com ids tem names', () => {
+		for (const tool of Object.values(ASSISTANT_TOOLS)) {
+			if (tool.kind !== 'write') continue
+			const keys = Object.keys((tool.schema as { shape: Record<string, unknown> }).shape)
+			if (keys.some((key) => /Ids?$/.test(key))) expect('names' in tool).toBe(true)
+		}
 	})
 
 	test('entrada inválida é recusada antes de rodar', () => {
 		const tool = getAssistantTool('set_bill_status')
-		expect(tool?.schema.safeParse({ debtId: 'd1', debtName: 'Luz', status: 'PAGO' }).success).toBe(
-			false,
-		)
+		expect(tool?.schema.safeParse({ debtId: 'd1', status: 'PAGO' }).success).toBe(false)
 	})
 
 	test('ferramenta desconhecida não existe', () => {
