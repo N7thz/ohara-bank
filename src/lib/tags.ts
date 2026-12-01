@@ -26,19 +26,22 @@ interface ApplyRulesOptions {
 	ruleIds?: string[]
 	/** Só estas transações (ex.: as que acabaram de ser importadas) */
 	transactionIds?: string[]
+	/** Cliente da transação do banco, quando chamado de dentro de uma */
+	db?: Prisma.TransactionClient
 }
 
 /** Aplica as regras de tag nas transações do usuário; devolve quantas tags foram adicionadas */
-export async function applyTagRules({ userId, ruleIds, transactionIds }: ApplyRulesOptions) {
+export async function applyTagRules({ userId, ruleIds, transactionIds, db }: ApplyRulesOptions) {
 	if (transactionIds?.length === 0) return 0
 
-	const rules = await prisma.tagRule.findMany({
+	const client = db ?? prisma
+	const rules = await client.tagRule.findMany({
 		where: { tag: { userId }, ...(ruleIds && { id: { in: ruleIds } }) },
 		select: { tagId: true, pattern: true },
 	})
 	if (rules.length === 0) return 0
 
-	const transactions = await prisma.transaction.findMany({
+	const transactions = await client.transaction.findMany({
 		where: { account: { userId }, ...(transactionIds && { id: { in: transactionIds } }) },
 		select: { id: true, description: true },
 	})
@@ -55,6 +58,6 @@ export async function applyTagRules({ userId, ruleIds, transactionIds }: ApplyRu
 	})
 	if (data.length === 0) return 0
 
-	const { count } = await prisma.transactionTag.createMany({ data, skipDuplicates: true })
+	const { count } = await client.transactionTag.createMany({ data, skipDuplicates: true })
 	return count
 }
