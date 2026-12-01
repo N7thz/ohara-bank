@@ -1,25 +1,12 @@
-import type { PayslipKind } from '@/lib/payslips'
 import { PdfPasswordError } from '@/lib/pdf'
 import { prisma } from '@/lib/prisma'
 import { MissingAccountInfoError } from '@/lib/statements'
 import { readImportFile } from '@/lib/statements/read-file'
 import { downloadAttachments, type EmailAttachment } from './inbox'
+import { type Content, fromJson, SCAN_VERSION } from './scan-cache'
 
 // Compara cada anexo do e-mail com o que já foi importado (por e-mail ou à mão): o arquivo é
 // lido como numa importação, sem gravar nada, e as transações procuradas no banco
-
-/** O que o arquivo contém; não muda, então fica guardado entre buscas */
-type Content =
-	| { kind: 'statement'; bankName: string; number: string; externalIds: string[] }
-	| {
-			kind: 'payslip'
-			employerName: string
-			employerCnpj: string
-			competence: Date
-			payslipKind: PayslipKind
-			netAmount: number
-	  }
-	| { kind: 'password' | 'needs-info' | 'not-statement' | 'unreadable' }
 
 export type AttachmentStatus =
 	/** Extrato ou holerite com coisa nova; `fresh` de `total` transações ainda não existem */
@@ -32,13 +19,6 @@ export type AttachmentStatus =
 	| { state: 'not-statement' | 'unreadable' }
 
 export type CheckedAttachment = EmailAttachment & { status: AttachmentStatus | null }
-
-/** Conteúdo gravado em JSON: a data do holerite volta como texto */
-function fromJson(value: unknown): Content {
-	const content = value as Content & { competence?: string | Date }
-	if (content.kind === 'payslip') return { ...content, competence: new Date(content.competence) }
-	return content
-}
 
 async function readContent(buffer: Buffer | null, fileName: string): Promise<Content> {
 	if (!buffer) return { kind: 'unreadable' }
@@ -128,7 +108,12 @@ async function loadScans(userId: string, ids: string[]) {
 	const scans = await prisma.emailAttachmentScan.findMany({
 		where: { userId, attachmentId: { in: ids } },
 	})
-	return new Map(scans.map((scan) => [scan.attachmentId, fromJson(scan.content)]))
+	const known = new Map<string, Content>()
+	for (const scan of scans) {
+		const content = fromJson(scan.content)
+		if (content) known.set(scan.attachmentId, content)
+	}
+	return known
 }
 
 /** Situação dos anexos que já foram lidos antes; os outros ficam com status null */
@@ -163,8 +148,8 @@ export async function checkAttachments(userId: string, targets: ScanTarget[]) {
 				if (content.kind === 'unreadable') return
 				await prisma.emailAttachmentScan.upsert({
 					where: { userId_attachmentId: { userId, attachmentId: id } },
-					create: { userId, attachmentId: id, content },
-					update: { content, scannedAt: new Date() },
+					create: { userId, attachmentId: id, content: { ...content, v: SCAN_VERSION } },
+					update: { content: { ...content, v: SCAN_VERSION }, scannedAt: new Date() },
 				})
 			},
 		)
