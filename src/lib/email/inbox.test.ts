@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { findStatementParts } from './inbox'
+import { findStatementParts, statementPartOf } from './inbox'
 
 describe('findStatementParts', () => {
 	it('acha anexos OFX, CSV e PDF em qualquer nível e ignora o resto', () => {
@@ -33,5 +33,46 @@ describe('findStatementParts', () => {
 
 	it('sem estrutura, nenhum anexo', () => {
 		expect(findStatementParts(undefined)).toEqual([])
+	})
+})
+
+describe('statementPartOf', () => {
+	const structure = {
+		type: 'multipart/mixed',
+		childNodes: [
+			{ part: '1', type: 'text/plain' },
+			{
+				part: '2',
+				type: 'application/pdf',
+				size: 1200,
+				disposition: 'attachment',
+				dispositionParameters: { filename: 'extrato.pdf' },
+			},
+			{ part: '3', type: 'image/jpeg', dispositionParameters: { filename: 'foto.jpg' } },
+		],
+	}
+
+	it('devolve o anexo quando a parte é um PDF anexo', () => {
+		expect(statementPartOf(structure, '2')).toEqual({
+			part: '2',
+			fileName: 'extrato.pdf',
+			size: 1200,
+		})
+	})
+
+	it('recusa o corpo de texto, sem nome de arquivo', () => {
+		expect(statementPartOf(structure, '1')).toBeNull()
+	})
+
+	it('recusa anexo que não é de extrato', () => {
+		expect(statementPartOf(structure, '3')).toBeNull()
+	})
+
+	it('recusa parte inexistente', () => {
+		expect(statementPartOf(structure, '9.9')).toBeNull()
+	})
+
+	it('sem estrutura, recusa', () => {
+		expect(statementPartOf(undefined, '2')).toBeNull()
 	})
 })

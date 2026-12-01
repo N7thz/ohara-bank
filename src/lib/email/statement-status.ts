@@ -154,11 +154,10 @@ export async function checkAttachments(userId: string, targets: ScanTarget[]) {
 	const pending = targets.filter((target) => !scans.has(target.id))
 
 	if (pending.length > 0) {
-		const names = new Map(pending.map((target) => [target.id, target.fileName]))
 		await downloadAttachments(
 			pending.map((target) => target.id),
-			async (id, buffer) => {
-				const content = await readContent(buffer, names.get(id) ?? '')
+			async (id, file) => {
+				const content = await readContent(file?.content ?? null, file?.fileName ?? '')
 				scans.set(id, content)
 				// Falha de leitura pode ser passageira: só guarda o que deu para ler
 				if (content.kind === 'unreadable') return

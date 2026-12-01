@@ -78,6 +78,11 @@ export function findStatementParts(node: MessageStructureObject | undefined) {
 	return found
 }
 
+/** A parte pedida é um dos anexos de extrato da mensagem? Devolve o anexo ou null */
+export function statementPartOf(node: MessageStructureObject | undefined, part: string) {
+	return findStatementParts(node).find((found) => found.part === part) ?? null
+}
+
 /** Anexos de extrato recebidos nos últimos `days` dias, do mais novo para o mais antigo */
 export function listStatementAttachments(days: number) {
 	return withMailbox(async (client) => {
@@ -138,6 +143,11 @@ export function parseAttachmentId(id: string) {
 }
 
 async function download(client: ImapFlow, uid: number, part: string) {
+	// Só baixa a parte se for mesmo um anexo de extrato da mensagem (nunca o corpo do e-mail)
+	const message = await client.fetchOne(String(uid), { bodyStructure: true }, { uid: true })
+	const attachment = message ? statementPartOf(message.bodyStructure, part) : null
+	if (!attachment) return null
+
 	const result = await client.download(String(uid), part, {
 		uid: true,
 		maxBytes: MAX_ATTACHMENT_SIZE + 1,
@@ -152,7 +162,7 @@ async function download(client: ImapFlow, uid: number, part: string) {
 		chunks.push(chunk)
 	}
 
-	return { fileName: result.meta?.filename ?? 'anexo', content: Buffer.concat(chunks) }
+	return { fileName: attachment.fileName, content: Buffer.concat(chunks) }
 }
 
 /** Conteúdo de um anexo listado por `listStatementAttachments` */
@@ -166,20 +176,20 @@ export function downloadAttachment(uid: number, part: string) {
  */
 export function downloadAttachments(
 	ids: string[],
-	onContent: (id: string, content: Buffer | null) => Promise<void>,
+	onContent: (id: string, file: { fileName: string; content: Buffer } | null) => Promise<void>,
 ) {
 	return withMailbox(async (client) => {
 		for (const id of ids) {
 			const parsed = parseAttachmentId(id)
-			let content: Buffer | null = null
+			let file: { fileName: string; content: Buffer } | null = null
 			if (parsed) {
 				try {
-					content = (await download(client, parsed.uid, parsed.part))?.content ?? null
+					file = await download(client, parsed.uid, parsed.part)
 				} catch (error) {
 					if (!(error instanceof AttachmentTooLargeError)) throw error
 				}
 			}
-			await onContent(id, content)
+			await onContent(id, file)
 		}
 	})
 }
