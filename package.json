@@ -4,6 +4,7 @@
 	"private": true,
 	"scripts": {
 		"dev": "next dev",
+		"dev:trace": "next dev --internal-trace",
 		"build": "next build",
 		"start": "next start",
 		"lint": "biome check",

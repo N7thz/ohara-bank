@@ -12,7 +12,8 @@ transações com tags e acompanha dívidas, contas recorrentes, metas de economi
   frequentes, assinaturas, tarifas e juros).
 - **Assistente (Claude)**: botão "Assistente" no topo do dashboard abre um chat que responde perguntas sobre
   as suas finanças e propõe alterações (metas, tags, contas pagas, dívidas). Nada muda sem você clicar em
-  Confirmar no cartão da alteração. As conversas ficam salvas no banco.
+  Confirmar no cartão da alteração; o cartão mostra os nomes reais do que será alterado e todos os campos
+  aplicados. As conversas ficam salvas no banco.
 
 ## Requisitos
 
@@ -39,8 +40,10 @@ autenticador e imprime um novo QR code.
 
 - **Nubank**: CSV e OFX da conta e do cartão.
 - **Itaú**: PDF do extrato da conta e PDF da fatura do cartão (a fatura tem senha: os 5 primeiros dígitos do CPF).
-- **Pluxee**: PDF do extrato do vale-alimentação. As transações recebem uma tag fora dos totais, para não
-  misturar com a conta corrente.
+- **Pluxee**: PDF do extrato do vale-alimentação. Todas as transações da conta recebem uma tag fora dos
+  totais, para não misturar com a conta corrente.
+
+Cada importação grava tudo ou nada: se algo falhar no meio, nenhuma transação fica salva sem as tags.
 - **Outros bancos**: CSV/OFX (o app pede o banco e o tipo da conta).
 - **Holerite**: PDF.
 - **Do e-mail**: o botão "Buscar extratos no e-mail" lista os anexos OFX, CSV e PDF recebidos no Gmail
@@ -48,7 +51,8 @@ autenticador e imprime um novo QR code.
   ou se não é extrato. Os escolhidos passam pela mesma importação dos arquivos locais. A leitura é por IMAP,
   com as mesmas `SMTP_USER` e `SMTP_PASS` (senha de app do Gmail); fora do Gmail, defina `IMAP_HOST` e
   `IMAP_PORT`. O que cada anexo contém fica guardado (tabela `email_attachment_scan`), então só a primeira
-  busca baixa os arquivos.
+  busca baixa os arquivos; quando um leitor de extrato muda, os anexos são lidos de novo. Só partes que são
+  anexos OFX, CSV ou PDF podem ser baixadas, nunca o corpo de um e-mail.
 
 ## E-mails
 
@@ -65,11 +69,16 @@ Roda no [Claude Code](https://docs.claude.com/claude-code) instalado na mesma m�
 executa `claude -p` isolado (sem as suas configurações, hooks ou acesso a arquivos), e o Claude consulta os
 dados por um servidor MCP do próprio app (`/api/assistant/mcp`), com um token que só vale durante a resposta.
 O uso conta no limite da sua assinatura. Opcionais no `.env`: `CLAUDE_BIN` (caminho do executável) e
-`ASSISTANT_MODEL` (`sonnet`, `haiku`, `opus`).
+`ASSISTANT_MODEL` (`sonnet`, `haiku`, `opus`). Cada conversa responde uma pergunta por vez, e as respostas
+não carregam imagens nem links externos (só links para telas do próprio app).
 
 ## Desenvolvimento
 
-- `bun run check` roda typecheck, lint e testes.
+- `bun run check` roda typecheck, lint e testes. `bun run dev:trace` sobe o servidor com o trace interno do
+  Next (os perfis ficam em `.next-profiles/`, fora do git).
+- Criou ou corrigiu um leitor de extrato ou holerite? Suba `SCAN_VERSION` em `src/lib/email/scan-cache.ts`
+  para os anexos do e-mail serem lidos de novo.
+- Planos de melhoria e o que já foi feito: [`plans/README.md`](plans/README.md).
 - O schema do Prisma fica dividido por domínio em `prisma/schema/*.prisma` (nunca um arquivo único).
 - Mapa rápido: `src/lib/statements` (leitores de extrato), `src/lib/payslips`, `src/lib/debts`,
   `src/lib/recurring.ts`, `src/lib/bill-status.ts`, `src/lib/report.ts`, `src/lib/goals.ts`, `src/lib/email`, `src/lib/assistant` (assistente: CLI, MCP e ferramentas), API em `src/app/api/finance`, hooks em `src/hooks`.

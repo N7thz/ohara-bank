@@ -30,8 +30,26 @@ Regras que valem para todos os planos:
 | 011 | Holerite de 13º/férias guardado | P3 | M | 001 (009 ajuda) | DONE |
 | 012 | `.env.example` e README | P2 | S | — | DONE |
 | 013 | Desempenho da lista de Transações | P3 | M | 001 (003 ajuda) | DONE |
+| 014 | Rotas de e-mail só baixam anexos de extrato | P1 | S | — | DONE (revisado e integrado em `2f86175`) |
+| 015 | Assistente sem imagens nem links externos | P1 | S | — | DONE (revisado e integrado em `2f86175`) |
+| 016 | Cartão de confirmação mostra o que muda de verdade | P1 | M | — | DONE (revisado e integrado em `2f86175`) |
+| 017 | Cache de anexos com versão dos leitores | P1 | S | 014 | DONE (revisado e integrado em `2f86175`) |
+| 018 | Importação grava tudo ou nada | P2 | S | — | DONE (revisado e integrado em `2f86175`) |
+| 019 | Um turno do assistente por conversa | P2 | S | 016 | DONE (revisado e integrado em `2f86175`) |
+| 020 | Falhas do processo `claude` não derrubam o servidor | P2 | S | 019 | DONE (revisado e integrado em `2f86175`) |
+| 021 | Recorrentes: cada pagamento para uma conta só | P2 | S | — | DONE (revisado e integrado em `2f86175`) |
 
 Valores de status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo de uma linha) | REJECTED (com justificativa de uma linha)
+
+## Segunda rodada (2026-11-30, commit `00ac905`)
+
+Auditoria do que entrou depois da primeira: assistente, extratos pelo e-mail, Pluxee,
+relatório, recorrentes e metas. Planos 014 a 021.
+
+- **014 antes de 017**: os dois mexem em `src/lib/email/statement-status.ts`.
+- **016 → 019 → 020**: os três mexem em `src/lib/assistant/run.ts`; rode nessa ordem, um por vez.
+- **015, 018 e 021** são independentes e podem rodar em paralelo com os outros.
+- **021** não toca em `src/lib/recurring.ts` (tinha mudança não commitada de outra tarefa).
 
 ## Notas de dependência
 
@@ -63,6 +81,34 @@ Valores de status: TODO | IN PROGRESS | DONE | BLOCKED (com motivo de uma linha)
   (ver nota no plano 013).
 
 ## Achados de prioridade baixa não planejados
+
+Segunda rodada (em ordem aproximada de valor):
+- Pluxee (pouco usada) segura o "importado até" dos resumos e do lembrete de sábado
+  (`src/lib/email/reports.ts:128`); "importado até" tem três definições (e-mails, Dívidas,
+  Recorrentes) — unificar num `importCoverage(userId)`.
+- Dois motores de sugestão de contas (`src/lib/debts/suggestions.ts` e
+  `src/lib/recurring.ts#suggestBills`); unificar depois de testes de `recurring.ts`.
+- Sem testes: `src/lib/recurring.ts` (442 linhas), `statements/itau-pdf.ts` (gera o
+  `externalId` que evita duplicatas), `debts/overview.ts`, agregações dentro das rotas.
+- Mesmo extrato do Itaú em PDF e OFX vira duas contas/duplicatas (ids e número de conta
+  diferentes) — confirmar com um OFX real antes de planejar.
+- Diálogo de e-mail faz um login IMAP por lote (15+ seguidos) e o IMAP não tem timeout
+  (`src/lib/email/inbox.ts:25-40`); consultas de status 1–2 por anexo.
+- Assistente: limite de propostas por turno; propostas PENDING não expiram; conversa quebra
+  se o primeiro turno falhar antes de criar a sessão; URL do MCP vem do `Host`; token do turno
+  na linha de comando; `describeResult` com regex soltas; comentários "Managed Agents"
+  desatualizados em `prisma/schema/assistant.prisma`.
+- E-mail: lista corta em 60 mensagens sem avisar; ids de anexo sem UIDVALIDITY; aceitar PDFs
+  de qualquer remetente (lista de remetentes + checagem de magic bytes).
+- Contas recorrentes: total do mês ignora o valor cadastrado e marcações PENDING à mão
+  (`src/lib/bill-status.ts:30-47`).
+- Aporte de meta aceita frações de centavo (`src/app/api/finance/goals/schema.ts`); somas em
+  float em `goals.ts`, `recurring-view.tsx`, `report.ts`.
+- Sem CI nem hook de pre-commit rodando `bun run check`.
+- **Correção da primeira rodada**: o `shadcn` **não** pode ir para `devDependencies`:
+  `src/app/globals.css:4` importa `shadcn/tailwind.css`.
+
+Primeira rodada:
 
 Cabeçalhos de segurança HTTP (CSP, frame-ancestors) — só importam se publicado; mensagens de
 erro cruas de bibliotecas devolvidas ao cliente; limite de frequência no e-mail de teste;
