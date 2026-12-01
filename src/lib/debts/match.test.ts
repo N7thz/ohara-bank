@@ -36,6 +36,15 @@ describe('assignPayments', () => {
 		expect([...(owned.get('b') ?? [])]).toEqual(['t1'])
 	})
 
+	test('contas fixas com início em 1970 (histórico inteiro) também dividem pelo trecho mais longo', () => {
+		const owned = assignPayments(
+			[debt('a', 'vivo', '1970-01-01'), debt('b', 'telefonica|vivo-rj', '1970-01-01')],
+			[expense('t1', 'pagamento vivo-rj fatura')],
+		)
+		expect([...(owned.get('a') ?? [])]).toEqual([])
+		expect([...(owned.get('b') ?? [])]).toEqual(['t1'])
+	})
+
 	test('empate fica com a primeira dívida', () => {
 		const owned = assignPayments([debt('a', 'loja'), debt('b', 'loja')], [expense('t1', 'loja x')])
 		expect([...(owned.get('a') ?? [])]).toEqual(['t1'])
