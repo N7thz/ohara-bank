@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline'
 import { localTodayKey } from '@/lib/dates'
 import { prisma } from '@/lib/prisma'
 import { assistantWorkdir, claudeArgs, claudeBin } from './agent'
-import { openTurn } from './bridge'
+import { openTurn, releaseConversation } from './bridge'
 import type { ToolContext } from './tools'
 
 // Um "turno" roda `claude -p` com a pergunta no stdin e repassa o andamento ao navegador
@@ -167,6 +167,7 @@ export async function runTurn(options: {
 		})
 	} finally {
 		turn.close()
+		releaseConversation(conversationId)
 		await prisma.assistantConversation
 			.update({ where: { id: conversationId }, data: { updatedAt: new Date() } })
 			.catch(() => {})

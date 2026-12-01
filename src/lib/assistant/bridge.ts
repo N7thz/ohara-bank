@@ -28,6 +28,21 @@ export function openTurn(context: TurnContext) {
 	return { token, close: () => turns.delete(token) }
 }
 
+const globalForBusy = globalThis as unknown as { assistantBusy?: Set<string> }
+if (!globalForBusy.assistantBusy) globalForBusy.assistantBusy = new Set()
+const busy = globalForBusy.assistantBusy
+
+/** Marca a conversa como ocupada; false se já havia um turno rodando nela */
+export function claimConversation(conversationId: string) {
+	if (busy.has(conversationId)) return false
+	busy.add(conversationId)
+	return true
+}
+
+export function releaseConversation(conversationId: string) {
+	busy.delete(conversationId)
+}
+
 export function findTurn(authorization: string | null) {
 	const token = authorization?.match(/^Bearer (.+)$/)?.[1]
 	return token ? turns.get(token) : undefined
