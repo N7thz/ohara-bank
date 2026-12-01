@@ -41,6 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 	return ndjsonResponse((emit) =>
 		runTurn({
 			conversationId: id,
+			userId: session.user.id,
 			sessionId: conversation.sessionId,
 			resume: true,
 			prompt,

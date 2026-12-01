@@ -12,7 +12,8 @@ import { POST as postTagRule } from '@/app/api/finance/tags/[id]/rules/route'
 import { GET as getTags, POST as postTag } from '@/app/api/finance/tags/route'
 import { PUT as putTransactionTags } from '@/app/api/finance/transactions/[id]/tags/route'
 import { GET as getTransactions } from '@/app/api/finance/transactions/route'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
+import { prisma } from '@/lib/prisma'
 import { TAG_COLORS } from '@/lib/tags'
 
 // Ferramentas do assistente. Cada uma chama a rota da própria API com os cookies do usuário,
@@ -72,9 +73,17 @@ interface ToolDef<S extends z.ZodType> {
 	description: string
 	kind: 'read' | 'write'
 	schema: S
-	/** Só nas de escrita: o que será feito, em português, para o usuário confirmar */
-	summary?: (input: z.infer<S>) => string
+	/** Só nas de escrita: busca no banco os nomes dos ids (do usuário). null = algum id não existe */
+	names?: (input: z.infer<S>, userId: string) => Promise<Record<string, string> | null>
+	/** Só nas de escrita: o que será feito, em português, com os nomes reais vindos de `names` */
+	summary?: (input: z.infer<S>, names: Record<string, string>) => string
 	run: (input: z.infer<S>, ctx: ToolContext) => Promise<string>
+}
+
+/** Nome real da tag (do usuário dono); null se o id não existir */
+async function lookupTag({ tagId }: { tagId: string }, userId: string) {
+	const tag = await prisma.tag.findFirst({ where: { id: tagId, userId }, select: { name: true } })
+	return tag ? { tag: tag.name } : null
 }
 
 function tool<S extends z.ZodType>(def: ToolDef<S>) {
@@ -174,14 +183,24 @@ export const ASSISTANT_TOOLS = {
 			'Registra dinheiro guardado (valor positivo) ou retirado (negativo) de uma meta. Use o id de list_goals.',
 		schema: z.object({
 			goalId: z.string(),
-			goalName: z.string().describe('Nome da meta, para mostrar na confirmação'),
 			amount: z.number().refine((value) => value !== 0),
 			date: day.optional().describe('Padrão: hoje'),
 			note: z.string().max(120).optional(),
 		}),
-		summary: (input) =>
-			`${input.amount > 0 ? 'Guardar' : 'Retirar'} ${formatCurrency(Math.abs(input.amount))} ${input.amount > 0 ? 'na' : 'da'} meta "${input.goalName}"`,
-		run: ({ goalId, goalName: _, ...body }, ctx) =>
+		names: async ({ goalId }, userId) => {
+			const goal = await prisma.goal.findFirst({
+				where: { id: goalId, userId },
+				select: { name: true },
+			})
+			return goal ? { goal: goal.name } : null
+		},
+		summary: (input, names) => {
+			const base = `${input.amount > 0 ? 'Guardar' : 'Retirar'} ${formatCurrency(Math.abs(input.amount))} ${input.amount > 0 ? 'na' : 'da'} meta "${names.goal}"`
+			const date = input.date ? ` em ${formatDate(input.date)}` : ''
+			const note = input.note ? ` (observação: "${input.note}")` : ''
+			return `${base}${date}${note}`
+		},
+		run: ({ goalId, ...body }, ctx) =>
 			callRoute(ctx, postContribution, `/api/finance/goals/${goalId}/contributions`, {
 				method: 'POST',
 				id: goalId,
@@ -207,13 +226,13 @@ export const ASSISTANT_TOOLS = {
 		description: 'Define (ou remove, com null) o orçamento mensal de gastos de uma tag.',
 		schema: z.object({
 			tagId: z.string(),
-			tagName: z.string().describe('Nome da tag, para mostrar na confirmação'),
 			monthlyBudget: z.number().positive().nullable(),
 		}),
-		summary: (input) =>
+		names: lookupTag,
+		summary: (input, names) =>
 			input.monthlyBudget === null
-				? `Remover o orçamento da tag "${input.tagName}"`
-				: `Definir orçamento de ${formatCurrency(input.monthlyBudget)} por mês para a tag "${input.tagName}"`,
+				? `Remover o orçamento da tag "${names.tag}"`
+				: `Definir orçamento de ${formatCurrency(input.monthlyBudget)} por mês para a tag "${names.tag}"`,
 		run: ({ tagId, monthlyBudget }, ctx) =>
 			callRoute(ctx, patchTag, `/api/finance/tags/${tagId}`, {
 				method: 'PATCH',
@@ -227,11 +246,11 @@ export const ASSISTANT_TOOLS = {
 			'Cria uma regra "descrição contém <pattern>" que aplica a tag automaticamente, inclusive nas transações já existentes.',
 		schema: z.object({
 			tagId: z.string(),
-			tagName: z.string().describe('Nome da tag, para mostrar na confirmação'),
 			pattern: z.string().min(2).max(60),
 		}),
-		summary: (input) =>
-			`Marcar com "${input.tagName}" toda transação cuja descrição contém "${input.pattern}" (inclusive as existentes)`,
+		names: lookupTag,
+		summary: (input, names) =>
+			`Marcar com "${names.tag}" toda transação cuja descrição contém "${input.pattern}" (inclusive as existentes)`,
 		run: ({ tagId, pattern }, ctx) =>
 			callRoute(ctx, postTagRule, `/api/finance/tags/${tagId}/rules`, {
 				method: 'POST',
@@ -244,16 +263,30 @@ export const ASSISTANT_TOOLS = {
 		description: 'Substitui as tags de uma transação (lista vazia remove todas).',
 		schema: z.object({
 			transactionId: z.string(),
-			transactionLabel: z
-				.string()
-				.describe('Descrição, data e valor da transação, para mostrar na confirmação'),
 			tagIds: z.array(z.string()).max(20),
-			tagNames: z.array(z.string()).describe('Nomes das tags, na mesma ordem de tagIds'),
 		}),
-		summary: (input) =>
+		names: async ({ transactionId, tagIds }, userId) => {
+			const transaction = await prisma.transaction.findFirst({
+				where: { id: transactionId, account: { userId } },
+				select: { description: true, date: true, amount: true },
+			})
+			if (!transaction) return null
+			const unique = [...new Set(tagIds)]
+			const tags = await prisma.tag.findMany({
+				where: { id: { in: unique }, userId },
+				select: { id: true, name: true },
+			})
+			if (tags.length < unique.length) return null
+			const nameById = new Map(tags.map((tag) => [tag.id, tag.name]))
+			return {
+				transaction: `"${transaction.description}" de ${formatDate(transaction.date.toISOString())}, ${formatCurrency(Number(transaction.amount))}`,
+				tags: tagIds.map((id) => `"${nameById.get(id)}"`).join(', '),
+			}
+		},
+		summary: (input, names) =>
 			input.tagIds.length === 0
-				? `Tirar as tags de "${input.transactionLabel}"`
-				: `Marcar "${input.transactionLabel}" com ${input.tagNames.map((name) => `"${name}"`).join(', ')}`,
+				? `Tirar as tags de ${names.transaction}`
+				: `Marcar ${names.transaction} com ${names.tags}`,
 		run: ({ transactionId, tagIds }, ctx) =>
 			callRoute(ctx, putTransactionTags, `/api/finance/transactions/${transactionId}/tags`, {
 				method: 'PUT',
@@ -267,14 +300,20 @@ export const ASSISTANT_TOOLS = {
 			'Marca à mão a situação do mês atual de uma conta fixa ou recorrente (não serve para parcelada). null volta para a situação calculada pelo extrato.',
 		schema: z.object({
 			debtId: z.string(),
-			debtName: z.string().describe('Nome da conta, para mostrar na confirmação'),
 			status: z.enum(['PAID', 'PENDING', 'SKIPPED']).nullable(),
 		}),
-		summary: (input) => {
+		names: async ({ debtId }, userId) => {
+			const debt = await prisma.debt.findFirst({
+				where: { id: debtId, userId },
+				select: { name: true },
+			})
+			return debt ? { debt: debt.name } : null
+		},
+		summary: (input, names) => {
 			const label = { PAID: 'paga', PENDING: 'pendente', SKIPPED: 'não cobrada' }
 			return input.status === null
-				? `Voltar "${input.debtName}" para a situação calculada pelo extrato`
-				: `Marcar "${input.debtName}" como ${label[input.status]} neste mês`
+				? `Voltar "${names.debt}" para a situação calculada pelo extrato`
+				: `Marcar "${names.debt}" como ${label[input.status]} neste mês`
 		},
 		run: ({ debtId, status }, ctx) =>
 			callRoute(ctx, putDebtStatus, `/api/finance/debts/${debtId}/status`, {
@@ -306,7 +345,9 @@ export const ASSISTANT_TOOLS = {
 		summary: (input) => {
 			const kind = { FIXED: 'conta fixa', RECURRING: 'conta recorrente', INSTALLMENT: 'parcelada' }
 			const parcels = input.kind === 'INSTALLMENT' ? ` em ${input.installments}x` : ''
-			return `Cadastrar ${kind[input.kind]} "${input.name}" de ${formatCurrency(input.amount)}${parcels}, a partir de ${input.startMonth}`
+			const due = input.dueDay ? `, vencimento dia ${input.dueDay}` : ''
+			const paid = input.paidBefore ? `, ${input.paidBefore} já paga(s) fora do extrato` : ''
+			return `Cadastrar ${kind[input.kind]} "${input.name}" de ${formatCurrency(input.amount)}${parcels}, a partir de ${input.startMonth}${due}${paid}, identificada no extrato por "${input.pattern}"`
 		},
 		run: (input, ctx) =>
 			callRoute(ctx, postDebt, '/api/finance/debts', { method: 'POST', body: input }),

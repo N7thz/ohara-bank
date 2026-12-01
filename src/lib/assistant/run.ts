@@ -75,6 +75,7 @@ interface StreamLine {
 
 export async function runTurn(options: {
 	conversationId: string
+	userId: string
 	sessionId: string
 	/** false na primeira mensagem: cria a sessão com esse id */
 	resume: boolean
@@ -85,6 +86,7 @@ export async function runTurn(options: {
 	const { conversationId, emit } = options
 	const turn = openTurn({
 		conversationId,
+		userId: options.userId,
 		tool: options.ctx,
 		onTool: (name) => emit({ type: 'tool', name }),
 		onAction: (action) => emit({ type: 'action', ...action }),

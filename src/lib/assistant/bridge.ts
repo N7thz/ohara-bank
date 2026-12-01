@@ -12,6 +12,7 @@ export interface ProposedAction {
 
 export interface TurnContext {
 	conversationId: string
+	userId: string
 	tool: ToolContext
 	onTool: (name: string) => void
 	onAction: (action: ProposedAction) => void

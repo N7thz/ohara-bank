@@ -60,7 +60,17 @@ export async function POST(request: Request) {
 
 			if (tool.kind === 'write') {
 				// Não roda agora: vira um cartão para o usuário confirmar
-				const summary = tool.summary?.(input.data) ?? name
+				const names = tool.names ? await tool.names(input.data, turn.userId) : {}
+				if (names === null) {
+					return rpcResult(
+						message.id,
+						toolText(
+							'Algum id não existe ou não é deste usuário. Consulte de novo com as ferramentas de leitura.',
+							true,
+						),
+					)
+				}
+				const summary = tool.summary?.(input.data, names) ?? name
 				const action = await prisma.assistantMessage.create({
 					data: {
 						conversationId: turn.conversationId,

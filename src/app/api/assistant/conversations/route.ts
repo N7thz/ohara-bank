@@ -50,6 +50,7 @@ export async function POST(request: Request) {
 		emit({ type: 'conversation', id: conversation.id, title })
 		await runTurn({
 			conversationId: conversation.id,
+			userId: session.user.id,
 			sessionId,
 			resume: false,
 			prompt: await buildPrompt(conversation.id, body.data.message, body.data.page),
