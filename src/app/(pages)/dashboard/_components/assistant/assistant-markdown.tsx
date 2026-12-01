@@ -2,6 +2,7 @@
 
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { safeAssistantUrl } from '@/lib/assistant/safe-url'
 
 /** Resposta do assistente: markdown simples (negrito, listas, tabelas), sem HTML cru */
 export function AssistantMarkdown({ children }: { children: string }) {
@@ -9,6 +10,9 @@ export function AssistantMarkdown({ children }: { children: string }) {
 		<div className="space-y-2 text-sm leading-relaxed break-words">
 			<ReactMarkdown
 				remarkPlugins={[remarkGfm]}
+				disallowedElements={['img']}
+				unwrapDisallowed
+				urlTransform={safeAssistantUrl}
 				components={{
 					p: (props) => <p {...props} />,
 					strong: (props) => <strong className="font-semibold" {...props} />,
@@ -17,14 +21,14 @@ export function AssistantMarkdown({ children }: { children: string }) {
 					h1: (props) => <p className="font-semibold" {...props} />,
 					h2: (props) => <p className="font-semibold" {...props} />,
 					h3: (props) => <p className="font-semibold" {...props} />,
-					a: (props) => (
-						<a
-							className="text-primary underline underline-offset-2"
-							target="_blank"
-							rel="noreferrer"
-							{...props}
-						/>
-					),
+					a: ({ children, href, node: _node, ...props }) =>
+						href ? (
+							<a className="text-primary underline underline-offset-2" href={href} {...props}>
+								{children}
+							</a>
+						) : (
+							<span>{children}</span>
+						),
 					code: (props) => <code className="rounded bg-muted px-1 font-mono text-xs" {...props} />,
 					table: (props) => (
 						<div className="overflow-x-auto rounded-lg border">
