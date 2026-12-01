@@ -93,6 +93,7 @@ export async function runTurn(options: {
 	})
 
 	let finished = false
+	let timer: ReturnType<typeof setTimeout> | undefined
 	try {
 		emit({ type: 'thinking' })
 		const child = spawn(
@@ -105,7 +106,7 @@ export async function runTurn(options: {
 			}),
 			{ cwd: assistantWorkdir(), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true },
 		)
-		const timer = setTimeout(() => child.kill(), TURN_TIMEOUT_MS)
+		timer = setTimeout(() => child.kill(), TURN_TIMEOUT_MS)
 		let stderr = ''
 		child.stderr.on('data', (chunk) => {
 			stderr = (stderr + chunk).slice(-2000)
@@ -114,6 +115,10 @@ export async function runTurn(options: {
 			child.on('error', reject)
 			child.on('close', resolve)
 		})
+		// Evita "unhandledRejection" enquanto o stdout ainda está sendo lido; o erro é relido abaixo
+		exited.catch(() => {})
+		// O CLI pode sair antes de ler a pergunta (sem login, flag errada): o erro aparece no resultado
+		child.stdin.on('error', () => {})
 		child.stdin.end(options.prompt)
 
 		for await (const raw of createInterface({ input: child.stdout })) {
@@ -151,7 +156,6 @@ export async function runTurn(options: {
 		}
 
 		const code = await exited
-		clearTimeout(timer)
 		if (!finished) {
 			console.error('[assistant] claude saiu sem resultado', code, stderr)
 			emit({ type: 'error', message: 'O Claude Code parou sem responder. Tente de novo.' })
@@ -166,6 +170,7 @@ export async function runTurn(options: {
 				: 'Falha ao falar com o assistente.',
 		})
 	} finally {
+		clearTimeout(timer)
 		turn.close()
 		releaseConversation(conversationId)
 		await prisma.assistantConversation
