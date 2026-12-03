@@ -51,6 +51,24 @@ relatório, recorrentes e metas. Planos 014 a 021.
 - **015, 018 e 021** são independentes e podem rodar em paralelo com os outros.
 - **021** não toca em `src/lib/recurring.ts` (tinha mudança não commitada de outra tarefa).
 
+## Terceira rodada (2026-12-02, commit `fe866a2`)
+
+Feito direto, sem plano: "importado até" com uma regra só (`src/lib/import-coverage.ts`, usada por
+e-mails, Dívidas, Recorrentes e Resumo; conta toda fora dos totais, como o Pluxee, não segura a data),
+gasto do mês no topo do Resumo e calendário de vencimentos em Dívidas.
+
+Achados ainda não planejados, em ordem de valor:
+- Conversa do assistente trava se o primeiro turno falhar (`--resume` de sessão que não existe).
+- Uma chave de e-mail presa (`email_key_claim` sem `email_log`) bloqueia todos os e-mails de contas.
+- Conta cadastrada sem histórico vale R$ 0 em Recorrentes (`src/lib/bill-status.ts`).
+- Parceladas cadastradas voltam como sugestão em Recorrentes (`recurring/route.ts`).
+- Potencial de economia do Relatório soma o mesmo dinheiro em tag e lugar (`src/lib/report.ts`).
+- Sem CI e sem `.gitattributes` (arquivos aparecem modificados sem diff).
+- Ideias: backup do banco, saldo previsto até o fim do mês, conferir o caixa fixo da empresa,
+  juntar/renomear contas.
+
+Rejeitado: "IMAP sem timeout" (o imapflow corta após 5 min sem atividade).
+
 ## Notas de dependência
 
 - **001 antes de tudo**: cria `bun run check`, o portão de todos os outros.

@@ -76,7 +76,7 @@ export interface RecurringOverview {
 	contacts: RecurringContact[]
 	bills: TrackedBill[]
 	suggestions: BillSuggestion[]
-	/** Data da transação mais recente importada */
+	/** Até onde todas as contas ativas estão importadas */
 	importedUntil: string | null
 }
 

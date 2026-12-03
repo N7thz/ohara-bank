@@ -41,11 +41,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { Debt, DebtKind } from '@/hooks/finance/debts'
 import { useDebts, useDeleteDebt, useSaveDebt, useSetDebtStatus } from '@/hooks/finance/debts'
 import { useRecurring } from '@/hooks/finance/recurring'
-import { localMonthKey } from '@/lib/dates'
+import { localMonthKey, localTodayKey } from '@/lib/dates'
 import { formatCurrency, formatDate, formatPeriodShort } from '@/lib/format'
 import { DebtFormDialog, type DebtFormInitial } from './debt-form-dialog'
 import { DEBT_KIND_SECTION, DEBT_OVERRIDE_OPTIONS, DEBT_STATUS } from './debt-labels'
 import { DebtsChart } from './debts-chart'
+import { DueCalendar } from './due-calendar'
 import { InstallmentsDialog } from './installments-dialog'
 import { PayoffChart } from './payoff-chart'
 
@@ -402,6 +403,8 @@ export function DebtsView() {
 					</EmptyContent>
 				</Empty>
 			)}
+
+			{data && debts.length > 0 && <DueCalendar debts={debts} today={localTodayKey()} />}
 
 			{data && debts.length > 0 && (
 				<PageSection

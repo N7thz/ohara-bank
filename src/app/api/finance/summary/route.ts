@@ -14,6 +14,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireSession } from '@/lib/api-session'
 import { day, localToday } from '@/lib/dates'
+import { importCoverage } from '@/lib/import-coverage-query'
 import { add, isPositive, type Money, toMoney, toReais, zeroMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
 import { isExcludedFromTotals } from '@/lib/totals'
@@ -62,21 +63,26 @@ export async function GET(request: Request) {
 		select: { date: true },
 	})
 	if (!first) {
-		return NextResponse.json({ granularity, periods: [] })
+		return NextResponse.json({ granularity, periods: [], importedUntil: null })
 	}
 
 	// Últimos 12 períodos até hoje, sem os anteriores à primeira transação
 	const current = fns.start(localToday())
 	const rangeStart = max([fns.sub(current, PERIOD_COUNT - 1), fns.start(first.date)])
 
-	const transactions = await prisma.transaction.findMany({
-		where: { ...where, date: { gte: rangeStart } },
-		select: {
-			date: true,
-			amount: true,
-			tags: { select: { tagId: true, tag: { select: { excludeFromTotals: true } } } },
-		},
-	})
+	const [transactions, coverage] = await Promise.all([
+		prisma.transaction.findMany({
+			where: { ...where, date: { gte: rangeStart } },
+			select: {
+				date: true,
+				amount: true,
+				tags: { select: { tagId: true, tag: { select: { excludeFromTotals: true } } } },
+			},
+		}),
+		importCoverage(session.user.id),
+	])
+	// Com uma conta escolhida, vale o último lançamento dela
+	const importedUntil = accountId ? coverage.byAccount.get(accountId) : coverage.until
 
 	const periods: {
 		start: string
@@ -137,6 +143,8 @@ export async function GET(request: Request) {
 
 	return NextResponse.json({
 		granularity,
+		/** Até onde os extratos estão importados (AAAA-MM-DD); depois disso faltam dados */
+		importedUntil: importedUntil ? day(importedUntil) : null,
 		periods: periods.map((period) => ({
 			...period,
 			income: toReais(period.income),

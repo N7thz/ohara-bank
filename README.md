@@ -5,6 +5,9 @@ transações com tags e acompanha dívidas, contas recorrentes, metas de economi
 
 ## Funcionalidades
 
+- **Resumo**: o número principal é quanto você gastou no mês (ou na semana), com entradas, saldo e até que
+  data os extratos estão importados.
+- **Dívidas**: calendário de vencimentos do mês, com o que falta pagar nos próximos 7 dias e as atrasadas.
 - **Recorrentes**: contas fixas e variáveis com histórico mensal. Dá para marcar à mão uma conta como paga
   (quando o pagamento não aparece no extrato) ou como não cobrada no mês.
 - **Relatório**: escolha um intervalo de datas e veja para onde foi o dinheiro, os maiores gastos e

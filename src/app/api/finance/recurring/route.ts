@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { requireSession } from '@/lib/api-session'
-import { localMonthStart, localToday } from '@/lib/dates'
+import { day, localMonthStart, localToday } from '@/lib/dates'
 import { assignPayments, loadExpenses } from '@/lib/debts/match'
+import { importCoverage } from '@/lib/import-coverage-query'
 import { prisma } from '@/lib/prisma'
 import { billHistory, findContacts, suggestBills } from '@/lib/recurring'
 import { COUNTS_IN_TOTALS } from '@/lib/tags'
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
 	const today = localToday()
 	const since = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - MONTHS_BACK, 1))
 
-	const [transactions, expenses, debts, installments, latest, cards] = await Promise.all([
+	const [transactions, expenses, debts, installments, coverage, cards] = await Promise.all([
 		// Contatos: entradas e saídas, sem transferências entre contas próprias
 		prisma.transaction.findMany({
 			where: { AND: [{ account: { userId } }, COUNTS_IN_TOTALS, { date: { gte: since } }] },
@@ -45,11 +46,7 @@ export async function GET(request: Request) {
 			where: { userId, kind: 'INSTALLMENT' },
 			select: { id: true, startMonth: true, pattern: true },
 		}),
-		prisma.transaction.findFirst({
-			where: { account: { userId } },
-			orderBy: { date: 'desc' },
-			select: { date: true },
-		}),
+		importCoverage(userId),
 		prisma.bankAccount.findMany({
 			where: { userId, type: 'CREDIT_CARD' },
 			select: { id: true },
@@ -99,6 +96,6 @@ export async function GET(request: Request) {
 			today,
 			debts.map((debt) => debt.pattern),
 		),
-		importedUntil: latest ? latest.date.toISOString().slice(0, 10) : null,
+		importedUntil: coverage.until ? day(coverage.until) : null,
 	})
 }

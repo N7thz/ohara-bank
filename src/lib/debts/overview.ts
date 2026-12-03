@@ -1,5 +1,6 @@
 import { addMonths, subMonths } from 'date-fns'
 import { localToday } from '@/lib/dates'
+import { importCoverage } from '@/lib/import-coverage-query'
 import {
 	add,
 	greaterThanOrEqual,
@@ -65,17 +66,13 @@ interface Payment {
 }
 
 export async function getDebtsOverview(userId: string, today: Date = localToday()) {
-	const [debts, lastByAccount] = await Promise.all([
+	const [debts, coverage] = await Promise.all([
 		prisma.debt.findMany({
 			where: { userId },
 			orderBy: [{ kind: 'asc' }, { name: 'asc' }],
 			include: { statusOverrides: { select: { month: true, status: true } } },
 		}),
-		prisma.transaction.groupBy({
-			by: ['accountId'],
-			where: { account: { userId } },
-			_max: { date: true },
-		}),
+		importCoverage(userId),
 	])
 
 	const current = monthStart(today)
@@ -91,10 +88,7 @@ export async function getDebtsOverview(userId: string, today: Date = localToday(
 
 	// Até onde os extratos de cada conta vão: depois disso, "não pago" pode ser só
 	// extrato não importado
-	const importedByAccount = new Map(
-		lastByAccount.map((row) => [row.accountId, row._max.date as Date]),
-	)
-	const importedUntil = [...importedByAccount.values()].sort((a, b) => +b - +a)[0] ?? null
+	const { byAccount: importedByAccount, until: importedUntil } = coverage
 
 	// Uma transação que casa com duas dívidas conta só para a do trecho mais específico
 	const owned = assignPayments(debts, normalized)
@@ -114,7 +108,7 @@ export async function getDebtsOverview(userId: string, today: Date = localToday(
 			amount,
 			description,
 		}))
-		// A dívida é paga pela conta do último pagamento; sem pagamento, vale o extrato mais recente
+		// A dívida é paga pela conta do último pagamento; sem pagamento, só quando todas as contas ativas cobrem o dia
 		const lastAccount = matched.at(-1)?.accountId
 		const debtImportedUntil = (lastAccount && importedByAccount.get(lastAccount)) || importedUntil
 

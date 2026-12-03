@@ -120,4 +120,6 @@ Raio base 12px (`--radius: 0.75rem`), escala `--radius-sm` a `--radius-4xl`.
 ## Decisions log
 
 - 2026-11-29: Assistente (Claude) num Sheet à direita, aberto por um botão no topo ao lado do sino; tela cheia no celular. Segue o padrão de overlays do app em vez de criar uma página.
+- 2026-12-02: O Resumo abre no período atual mesmo sem transações (R$ 0,00 e link para importar), e o número principal é o gasto do período, com entradas e saldo embaixo. Abrir no último mês com dados confundia os meses.
+- 2026-12-02: Calendário de vencimentos do mês atual em Dívidas, logo abaixo do cabeçalho: grade de segunda a domingo a partir de 1024px, lista por dia abaixo disso. Cada conta mostra o que falta pagar e a situação com ícone (legenda escrita embaixo); contas sem dia ficam em "Sem dia de vencimento". Sem ações dentro do calendário: elas ficam no cartão da dívida.
 - 2026-11-29: Alterações pedidas ao assistente aparecem como cartão "Alteração proposta" com Confirmar/Cancelar no fluxo da conversa; o campo de texto fica bloqueado até decidir. Nada muda sem o clique.

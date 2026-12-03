@@ -120,20 +120,3 @@ export async function budgetUsage(userId: string, monthStart: Date, monthEnd: Da
 		}
 	})
 }
-
-/**
- * Até onde TODAS as contas ativas estão importadas: o menor "último dia" entre as contas com
- * transação nos últimos 60 dias (conta parada há mais tempo não segura o resumo)
- */
-export async function importedUntil(userId: string) {
-	const rows = await prisma.transaction.groupBy({
-		by: ['accountId'],
-		where: { account: { userId } },
-		_max: { date: true },
-	})
-	const dates = rows.map((row) => row._max.date).filter((date): date is Date => date !== null)
-	if (dates.length === 0) return null
-	const newest = Math.max(...dates.map((date) => date.getTime()))
-	const active = dates.filter((date) => newest - date.getTime() <= 60 * 24 * 60 * 60 * 1000)
-	return new Date(Math.min(...active.map((date) => date.getTime())))
-}

@@ -31,7 +31,7 @@ import { useBankAccounts } from '@/hooks/finance/accounts'
 import type { SummaryGranularity, SummaryPeriod } from '@/hooks/finance/summary'
 import { useDailySpending, useFinanceSummary, useTopMerchants } from '@/hooks/finance/summary'
 import { useTags } from '@/hooks/finance/tags'
-import { formatCurrency, formatPeriodLong, previousPeriodLabel } from '@/lib/format'
+import { formatCurrency, formatDate, formatPeriodLong, previousPeriodLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { TagManagerSheet } from '../../finance/transactions/_components/tag-manager-sheet'
 import { BudgetProgress } from './budget-progress'
@@ -89,8 +89,8 @@ export function SummaryView() {
 	})
 
 	const periods = data?.periods ?? []
-	// Sem seleção, mostra o período mais recente que tem transações
-	const fallback = [...periods].reverse().find((period) => period.count > 0) ?? periods.at(-1)
+	// Sem seleção, mostra o período atual, mesmo sem transações: nunca troca de mês sem avisar
+	const fallback = periods.at(-1)
 	const selectedIndex = periods.findIndex((period) => period.start === selectedStart)
 	const selected: SummaryPeriod | undefined = selectedIndex >= 0 ? periods[selectedIndex] : fallback
 	const previous = selected ? periods[periods.indexOf(selected) - 1] : undefined
@@ -123,7 +123,11 @@ export function SummaryView() {
 	)
 
 	const balance = selected ? selected.income + selected.expense : undefined
-	const previousBalance = previous && previous.income + previous.expense
+	const periodName = selected && formatPeriodLong(granularity, selected)
+	// Extrato para no meio do período: o gasto depois dessa data ainda não aparece
+	const importedUntil = data?.importedUntil
+	const partial =
+		selected && importedUntil && importedUntil >= selected.start && importedUntil < selected.end
 
 	return (
 		<div className="stagger page-stack">
@@ -134,27 +138,41 @@ export function SummaryView() {
 				aside={
 					(isLoading || selected) && (
 						<HeroMetric
-							label="Saldo do período"
-							value={balance}
-							className={
-								balance === undefined ? '' : balance >= 0 ? 'text-positive' : 'text-negative'
+							label={
+								selected
+									? `Gasto ${granularity === 'month' ? 'em' : 'de'} ${periodName}`
+									: 'Gasto do período'
 							}
+							value={selected ? Math.abs(selected.expense) : undefined}
 							hint={
-								selected && (
+								selected &&
+								(selected.count === 0 ? (
+									<>
+										Nenhuma transação importada{' '}
+										{granularity === 'month' ? 'neste mês' : 'nesta semana'}.{' '}
+										<Link
+											href="/dashboard/finance"
+											className="font-medium text-primary underline-offset-4 hover:underline"
+										>
+											Importar extratos
+										</Link>
+									</>
+								) : (
 									<Delta
-										value={balance ?? 0}
-										previous={previousBalance}
+										value={Math.abs(selected.expense)}
+										previous={previous && Math.abs(previous.expense)}
 										previousLabel={previousLabel}
-										upIsGood
+										upIsGood={false}
 									/>
-								)
+								))
 							}
 							items={
 								selected && [
 									{
 										label: 'Entradas',
 										value: selected.income,
-										hint: (
+										// Mês ainda sem extrato: comparar com o anterior só assusta
+										hint: selected.count > 0 && (
 											<Delta
 												value={selected.income}
 												previous={previous?.income}
@@ -164,23 +182,28 @@ export function SummaryView() {
 										),
 									},
 									{
-										label: 'Saídas',
-										value: Math.abs(selected.expense),
-										hint: (
-											<Delta
-												value={Math.abs(selected.expense)}
-												previous={previous && Math.abs(previous.expense)}
-												previousLabel={previousLabel}
-												upIsGood={false}
-											/>
-										),
+										label: 'Saldo',
+										value: balance ?? 0,
+										className:
+											(balance ?? 0) < 0
+												? 'text-negative'
+												: (balance ?? 0) > 0
+													? 'text-positive'
+													: undefined,
+										hint: 'Entradas menos saídas',
 									},
 								]
 							}
 							footnote={
 								selected &&
-								(selected.excludedIn > 0 || selected.excludedOut < 0) &&
-								`Fora dos totais: ${formatCurrency(selected.excludedIn)} entraram e ${formatCurrency(Math.abs(selected.excludedOut))} saíram entre contas próprias.`
+								(partial || selected.excludedIn > 0 || selected.excludedOut < 0) && (
+									<>
+										{partial &&
+											`Extratos importados até ${formatDate(importedUntil)}: gastos depois disso ainda não aparecem. `}
+										{(selected.excludedIn > 0 || selected.excludedOut < 0) &&
+											`Fora dos totais: ${formatCurrency(selected.excludedIn)} entraram e ${formatCurrency(Math.abs(selected.excludedOut))} saíram entre contas próprias.`}
+									</>
+								)
 							}
 						/>
 					)

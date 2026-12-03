@@ -77,7 +77,7 @@ export interface DebtsOverview {
 	debts: Debt[]
 	months: DebtMonth[]
 	suggestions: DebtSuggestion[]
-	/** Data da transação mais recente importada */
+	/** Até onde todas as contas ativas estão importadas */
 	importedUntil: string | null
 }
 

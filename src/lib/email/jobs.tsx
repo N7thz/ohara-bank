@@ -16,9 +16,10 @@ import StatementReminder from '@/emails/statement-reminder'
 import { day, localClock, monthKey } from '@/lib/dates'
 import { getDebtsOverview } from '@/lib/debts/overview'
 import { formatPeriodLong } from '@/lib/format'
+import { importCoverage } from '@/lib/import-coverage-query'
 import { maximum, subtract, toMoney, toReais, zeroMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
-import { budgetUsage, importedUntil, periodReport } from './reports'
+import { budgetUsage, periodReport } from './reports'
 import { accountImports, reminderSaturday, statementReminderKey } from './statement-reminder'
 import { isEmailConfigured, sendEmail } from './transport'
 
@@ -120,7 +121,7 @@ export async function billsEmail(userId: string, today: Date, days: number, sent
  * semana completa mesmo sem extrato (e-mail de teste)
  */
 export async function weeklyEmail(userId: string, today: Date, sent: Set<string>, force = false) {
-	const until = await importedUntil(userId)
+	const { until } = await importCoverage(userId)
 	if (!until) return null
 
 	const thisWeek = startOfWeek(new UTCDate(today), { weekStartsOn: 1 })
@@ -169,7 +170,7 @@ export async function monthlyEmail(userId: string, today: Date, sent: Set<string
 	const key = `monthly:${monthKey(start)}`
 	if (sent.has(key)) return null
 
-	const until = await importedUntil(userId)
+	const { until } = await importCoverage(userId)
 	if (!until || until < subDays(end, 1)) return null
 
 	const [report, previous] = await Promise.all([

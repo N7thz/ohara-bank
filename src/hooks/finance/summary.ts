@@ -37,10 +37,12 @@ export function summaryQuery(filters: SummaryFilters) {
 	return queryOptions({
 		queryKey: financeKeys.summary(filters),
 		queryFn: async () => {
-			const { data } = await api.get<{ granularity: SummaryGranularity; periods: SummaryPeriod[] }>(
-				'/finance/summary',
-				{ params: filters },
-			)
+			const { data } = await api.get<{
+				granularity: SummaryGranularity
+				periods: SummaryPeriod[]
+				/** Até onde os extratos estão importados (AAAA-MM-DD); null sem transações */
+				importedUntil: string | null
+			}>('/finance/summary', { params: filters })
 			return data
 		},
 	})
