@@ -60,12 +60,14 @@ export function matchPayments(debt: { startMonth: Date; pattern: string }, expen
  * com a descrição; empate fica com a primeira da lista. Devolve os ids de transação de cada dívida
  */
 export function assignPayments(
-	debts: { id: string; startMonth: Date; pattern: string }[],
+	debts: { id: string; startMonth: Date; endMonth?: Date | null; pattern: string }[],
 	expenses: Expense[],
 ) {
 	const candidates = debts.map((debt) => ({
 		id: debt.id,
 		start: monthStart(debt.startMonth),
+		// Encerrada: o que sai depois é da conta nova (a luz da casa nova com a mesma Enel)
+		after: debt.endMonth ? addMonths(monthStart(debt.endMonth), 1) : null,
 		patterns: splitPattern(debt.pattern),
 	}))
 	const owned = new Map<string, Set<string>>(debts.map((debt) => [debt.id, new Set<string>()]))
@@ -73,7 +75,7 @@ export function assignPayments(
 	for (const tx of expenses) {
 		let best: { id: string; length: number } | null = null
 		for (const debt of candidates) {
-			if (tx.date < debt.start) continue
+			if (tx.date < debt.start || (debt.after && tx.date >= debt.after)) continue
 			const length = Math.max(
 				0,
 				...debt.patterns.filter((pattern) => tx.text.includes(pattern)).map((p) => p.length),
@@ -94,15 +96,22 @@ export function paidInstallmentsOf(
 }
 
 /**
- * Último mês da parcelada: depois do último mês pago vêm as parcelas que faltam, uma por
- * mês a partir do mês atual (ou do próximo, se o atual já foi pago). Fixas e recorrentes
- * não terminam
+ * Último mês da dívida. Encerrada à mão (mudança de casa, cancelamento): o mês informado.
+ * Parcelada: depois do último mês pago vêm as parcelas que faltam, uma por mês a partir do
+ * mês atual (ou do próximo, se o atual já foi pago). Fixas e recorrentes sem fim não terminam
  */
 export function endMonthOf(
-	debt: { kind: DebtKind; startMonth: Date; installments: number | null; paidBefore: number },
+	debt: {
+		kind: DebtKind
+		startMonth: Date
+		endMonth?: Date | null
+		installments: number | null
+		paidBefore: number
+	},
 	paidMonths: string[],
 	current: Date,
 ) {
+	if (debt.endMonth) return monthStart(debt.endMonth)
 	if (debt.kind !== 'INSTALLMENT' || !debt.installments) return null
 	const start = monthStart(debt.startMonth)
 	const paid = paidInstallmentsOf(debt, paidMonths)

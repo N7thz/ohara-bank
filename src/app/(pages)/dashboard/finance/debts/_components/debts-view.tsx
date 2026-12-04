@@ -44,7 +44,12 @@ import { useRecurring } from '@/hooks/finance/recurring'
 import { localMonthKey, localTodayKey } from '@/lib/dates'
 import { formatCurrency, formatDate, formatPeriodShort } from '@/lib/format'
 import { DebtFormDialog, type DebtFormInitial } from './debt-form-dialog'
-import { DEBT_KIND_SECTION, DEBT_OVERRIDE_OPTIONS, DEBT_STATUS } from './debt-labels'
+import {
+	DEBT_CLOSED_STATUS,
+	DEBT_KIND_SECTION,
+	DEBT_OVERRIDE_OPTIONS,
+	DEBT_STATUS,
+} from './debt-labels'
 import { DebtsChart } from './debts-chart'
 import { DueCalendar } from './due-calendar'
 import { InstallmentsDialog } from './installments-dialog'
@@ -66,7 +71,8 @@ const currentMonth = () => localMonthKey()
 // Fixas e recorrentes ativas: a situação do mês pode ser marcada à mão
 function DebtStatusMenu({ debt }: { debt: Debt }) {
 	const { mutate: setStatus, isPending } = useSetDebtStatus()
-	const status = DEBT_STATUS[debt.status]
+	const status =
+		debt.status === 'finished' && debt.closedMonth ? DEBT_CLOSED_STATUS : DEBT_STATUS[debt.status]
 
 	if (debt.kind === 'INSTALLMENT' || !isActive(debt)) {
 		return <Badge variant={status.variant}>{status.label}</Badge>
@@ -155,6 +161,7 @@ function DebtCard({ debt, onEdit, onInstallments }: DebtCardProps) {
 						installments: debt.installments,
 						paidBefore: debt.paidBefore,
 						startMonth: debt.startMonth.slice(0, 7),
+						endMonth: debt.closedMonth?.slice(0, 7) ?? null,
 						pattern: debt.pattern,
 					}).then(
 						() => toast.success(`Dívida "${debt.name}" de volta`),
@@ -323,6 +330,7 @@ export function DebtsView() {
 			installments: debt.installments,
 			paidBefore: debt.paidBefore,
 			startMonth: debt.startMonth.slice(0, 7),
+			endMonth: debt.closedMonth?.slice(0, 7) ?? null,
 			pattern: debt.pattern,
 		})
 	}

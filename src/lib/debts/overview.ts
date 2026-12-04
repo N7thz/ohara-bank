@@ -187,6 +187,8 @@ export async function getDebtsOverview(userId: string, today: Date = localToday(
 			paidBefore: debt.paidBefore,
 			startMonth: day(start),
 			endMonth: end ? day(end) : null,
+			/** Último mês cobrado, quando a conta foi encerrada à mão (mudança de casa, cancelamento) */
+			closedMonth: debt.endMonth ? day(monthStart(debt.endMonth)) : null,
 			pattern: debt.pattern,
 			paidTotal: toReais(paidTotal),
 			paidInstallments,

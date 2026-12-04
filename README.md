@@ -9,7 +9,9 @@ transações com tags e acompanha dívidas, contas recorrentes, metas de economi
   data os extratos estão importados.
 - **Dívidas**: calendário de vencimentos do mês, com o que falta pagar nos próximos 7 dias e as atrasadas.
 - **Recorrentes**: contas fixas e variáveis com histórico mensal. Dá para marcar à mão uma conta como paga
-  (quando o pagamento não aparece no extrato) ou como não cobrada no mês.
+  (quando o pagamento não aparece no extrato) ou como não cobrada no mês. O campo **Até** encerra uma conta
+  (mudança de casa, assinatura cancelada): ela sai da previsão, dos lembretes e do calendário a partir do mês
+  seguinte, mas o histórico fica, e os pagamentos depois do fim vão para a conta nova com o mesmo trecho.
 - **Relatório**: escolha um intervalo de datas e veja para onde foi o dinheiro, os maiores gastos e
   sugestões de economia (tags e lugares que cresceram frente à média dos últimos 90 dias, compras pequenas
   frequentes, assinaturas, tarifas e juros).

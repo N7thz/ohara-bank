@@ -46,6 +46,8 @@ const debtSchema = z
 			.trim()
 			.refine((value) => value === '' || isIntBetween(value, 0, 480), 'De 0 a 480'),
 		startMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Informe o mês'),
+		/** Vazio: sem fim */
+		endMonth: z.string().regex(/^(\d{4}-(0[1-9]|1[0-2]))?$/, 'Mês inválido'),
 		pattern: z
 			.string()
 			.trim()
@@ -55,6 +57,10 @@ const debtSchema = z
 	.refine((debt) => debt.kind !== 'INSTALLMENT' || isIntBetween(debt.installments, 1, 480), {
 		path: ['installments'],
 		message: 'De 1 a 480 parcelas',
+	})
+	.refine((debt) => debt.endMonth === '' || debt.endMonth >= debt.startMonth, {
+		path: ['endMonth'],
+		message: 'Antes do mês inicial',
 	})
 	.refine(
 		(debt) =>
@@ -78,6 +84,8 @@ export interface DebtFormInitial {
 	paidBefore?: number
 	/** AAAA-MM */
 	startMonth: string
+	/** AAAA-MM do último mês cobrado (conta encerrada); vazio sem fim */
+	endMonth?: string | null
 	pattern: string
 }
 
@@ -96,6 +104,7 @@ function toFormValues(initial: DebtFormInitial | null): DebtFormData {
 		installments: initial?.installments ? String(initial.installments) : '',
 		paidBefore: initial?.paidBefore ? String(initial.paidBefore) : '',
 		startMonth: initial?.startMonth ?? '',
+		endMonth: initial?.endMonth ?? '',
 		pattern: initial?.pattern ?? '',
 	}
 }
@@ -195,6 +204,8 @@ export function DebtFormDialog({ initial, onClose }: DebtFormDialogProps) {
 				installments: data.kind === 'INSTALLMENT' ? Number(data.installments) : null,
 				paidBefore: data.kind === 'INSTALLMENT' && data.paidBefore ? Number(data.paidBefore) : 0,
 				startMonth: data.startMonth,
+				// Parcelada termina pelas parcelas
+				endMonth: data.kind !== 'INSTALLMENT' && data.endMonth ? data.endMonth : null,
 				pattern: data.pattern,
 			})
 			toast.success(initial?.id ? 'Dívida atualizada' : 'Dívida cadastrada')
@@ -291,6 +302,26 @@ export function DebtFormDialog({ initial, onClose }: DebtFormDialogProps) {
 								<p className="text-xs text-destructive">{errors.startMonth.message}</p>
 							)}
 						</div>
+
+						{kind !== 'INSTALLMENT' && (
+							<div className="flex flex-col gap-1.5">
+								<Label htmlFor="debt-end">Até</Label>
+								<Input
+									id="debt-end"
+									type="month"
+									aria-invalid={!!errors.endMonth}
+									aria-describedby="debt-end-hint"
+									{...register('endMonth')}
+								/>
+								{errors.endMonth ? (
+									<p className="text-xs text-destructive">{errors.endMonth.message}</p>
+								) : (
+									<p id="debt-end-hint" className="text-xs text-muted-foreground">
+										Último mês cobrado. Vazio se continua (preencha ao mudar de casa ou cancelar).
+									</p>
+								)}
+							</div>
+						)}
 
 						{kind === 'INSTALLMENT' && (
 							<div className="flex flex-col gap-1.5">

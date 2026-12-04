@@ -23,6 +23,9 @@ model Debt {
   paidBefore      Int                  @default(0)
   /// Primeiro dia do mês do primeiro vencimento (UTC)
   startMonth      DateTime
+  /// Primeiro dia do último mês cobrado (UTC); depois dele a conta está encerrada (mudança de casa,
+  /// cancelamento). Vazio: sem fim (nas parceladas, o fim vem das parcelas)
+  endMonth        DateTime?
   /// Trecho da descrição (sem acento, minúsculo) que identifica os pagamentos nas transações
   pattern         String
   createdAt       DateTime             @default(now())

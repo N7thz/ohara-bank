@@ -25,6 +25,9 @@ export const DEBT_STATUS: Record<
 	finished: { label: 'Quitada', variant: 'secondary' },
 }
 
+/** Fixa ou recorrente encerrada à mão (mudança de casa, cancelamento): não foi quitada */
+export const DEBT_CLOSED_STATUS = { label: 'Encerrada', variant: 'secondary' } as const
+
 /** Opções do menu de situação; "auto" volta para a calculada pelas transações */
 export const DEBT_OVERRIDE_OPTIONS: { value: DebtOverrideStatus | 'auto'; label: string }[] = [
 	{ value: 'auto', label: 'Automático' },

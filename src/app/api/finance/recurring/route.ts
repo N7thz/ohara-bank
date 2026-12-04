@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireSession } from '@/lib/api-session'
-import { day, localMonthStart, localToday } from '@/lib/dates'
+import { day, localMonthStart, localToday, monthStart } from '@/lib/dates'
 import { assignPayments, loadExpenses } from '@/lib/debts/match'
 import { importCoverage } from '@/lib/import-coverage-query'
 import { prisma } from '@/lib/prisma'
@@ -36,6 +36,7 @@ export async function GET(request: Request) {
 				amount: true,
 				dueDay: true,
 				pattern: true,
+				endMonth: true,
 				// Situação marcada à mão no mês atual (paga por fora do extrato, não cobrada)
 				statusOverrides: { where: { month: localMonthStart() }, select: { status: true } },
 			},
@@ -57,7 +58,12 @@ export async function GET(request: Request) {
 	// Cada pagamento fica com uma conta só (a de padrão mais longo), como na página de Dívidas
 	const owned = assignPayments(
 		[
-			...debts.map((debt) => ({ id: debt.id, startMonth: new Date(0), pattern: debt.pattern })),
+			...debts.map((debt) => ({
+				id: debt.id,
+				startMonth: new Date(0),
+				endMonth: debt.endMonth,
+				pattern: debt.pattern,
+			})),
 			...installments,
 		],
 		expenses,
@@ -65,7 +71,11 @@ export async function GET(request: Request) {
 
 	// Contas já cadastradas: o padrão da dívida junta os nomes diferentes da mesma empresa
 	// ("telefonica|vivo-rj"); o histórico vem do extrato inteiro, não só desde o cadastro
-	const bills = debts.map((debt) => {
+	// Encerradas antes deste mês (casa antiga, cancelada) saem da lista, mas seus padrões
+	// continuam valendo para não voltarem como sugestão
+	const currentMonth = localMonthStart()
+	const open = debts.filter((debt) => !debt.endMonth || monthStart(debt.endMonth) >= currentMonth)
+	const bills = open.map((debt) => {
 		const mine = owned.get(debt.id) ?? new Set<string>()
 		const payments = expenses.filter((tx) => mine.has(tx.id))
 		const history = billHistory(payments, today, { dueDay: debt.dueDay })

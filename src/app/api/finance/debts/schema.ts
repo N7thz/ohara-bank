@@ -11,6 +11,12 @@ export const debtInputSchema = z
 		paidBefore: z.number().int().min(0).max(480).default(0),
 		/** AAAA-MM */
 		startMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+		/** AAAA-MM do último mês cobrado; vazio: sem fim (mudança de casa, cancelamento) */
+		endMonth: z
+			.string()
+			.regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+			.nullable()
+			.default(null),
 		pattern: z
 			.string()
 			.trim()
@@ -24,6 +30,10 @@ export const debtInputSchema = z
 		path: ['installments'],
 		message: 'Informe o número de parcelas',
 	})
+	.refine((debt) => debt.endMonth === null || debt.endMonth >= debt.startMonth, {
+		path: ['endMonth'],
+		message: 'O último mês vem antes do primeiro',
+	})
 	.refine((debt) => debt.installments === null || debt.paidBefore <= debt.installments, {
 		path: ['paidBefore'],
 		message: 'Mais parcelas pagas que o total',
@@ -31,12 +41,17 @@ export const debtInputSchema = z
 
 export type DebtInput = z.infer<typeof debtInputSchema>
 
+const firstDay = (month: string) => {
+	const [y, m] = month.split('-').map(Number)
+	return new Date(Date.UTC(y, m - 1, 1))
+}
+
 /** Converte para o formato do banco: mês no dia 1 UTC, parcelas só na parcelada */
 export function toDebtData(input: DebtInput) {
-	const [year, month] = input.startMonth.split('-').map(Number)
 	return {
 		...input,
-		startMonth: new Date(Date.UTC(year, month - 1, 1)),
+		startMonth: firstDay(input.startMonth),
+		endMonth: input.endMonth ? firstDay(input.endMonth) : null,
 		installments: input.kind === 'INSTALLMENT' ? input.installments : null,
 		paidBefore: input.kind === 'INSTALLMENT' ? input.paidBefore : 0,
 	}

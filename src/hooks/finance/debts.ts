@@ -33,8 +33,10 @@ export interface Debt {
 	paidBefore: number
 	/** Primeiro dia do mês (AAAA-MM-DD, UTC) */
 	startMonth: string
-	/** Mês da última parcela; null nas fixas e recorrentes */
+	/** Último mês: o da última parcela ou o de encerramento; null quando não tem fim */
 	endMonth: string | null
+	/** Último mês cobrado (AAAA-MM-DD), quando a conta foi encerrada à mão */
+	closedMonth: string | null
 	pattern: string
 	/** Soma dos pagamentos achados nas transações desde o início (positivo) */
 	paidTotal: number
@@ -91,6 +93,8 @@ export interface DebtInput {
 	paidBefore: number
 	/** AAAA-MM */
 	startMonth: string
+	/** AAAA-MM do último mês cobrado; null sem fim */
+	endMonth?: string | null
 	pattern: string
 }
 
